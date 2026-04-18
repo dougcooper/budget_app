@@ -3,25 +3,25 @@
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 lg:px-8 py-8">
     <div class="mb-8">
-        <h1 class="text-2xl font-bold text-stone-900">Dashboard — {{ current_year }}</h1>
+        <h1 class="text-2xl font-bold text-stone-900 text-balance">Dashboard — {{ current_year }}</h1>
     </div>
 
     <!-- Summary Cards -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div class="bg-white rounded-xl border border-stone-200 p-6">
             <p class="text-sm text-stone-500 mb-1">Monthly Income</p>
-            <p class="text-2xl font-bold text-green-600">${{ "%.2f"|format(total_monthly_income) }}</p>
+            <p class="text-2xl font-bold text-green-600 tabular-nums">${{ "%.2f"|format(total_monthly_income) }}</p>
         </div>
         <div class="bg-white rounded-xl border border-stone-200 p-6">
             <p class="text-sm text-stone-500 mb-1">Monthly Recurring Expenses</p>
-            <p class="text-2xl font-bold text-red-500">${{ "%.2f"|format(total_monthly_expenses) }}</p>
+            <p class="text-2xl font-bold text-red-500 tabular-nums">${{ "%.2f"|format(total_monthly_expenses) }}</p>
         </div>
         <div class="bg-white rounded-xl border border-stone-200 p-6">
             <p class="text-sm text-stone-500 mb-1">Cash Remaining This Month</p>
-            <p class="text-2xl font-bold {% if cash_remaining >= 0 %}text-stone-800{% else %}text-red-600{% endif %}">
+            <p class="text-2xl font-bold tabular-nums {% if cash_remaining >= 0 %}text-stone-800{% else %}text-red-600{% endif %}">
                 ${{ "%.2f"|format(cash_remaining) }}
             </p>
-            <p class="text-xs text-stone-400 mt-1">income − recurring expenses − purchases</p>
+            <p class="text-xs text-stone-400 mt-1 text-pretty">income − recurring expenses − purchases</p>
         </div>
     </div>
 
@@ -53,7 +53,7 @@
                     <td class="py-2">{{ purchase.description }}</td>
                     <td class="py-2 text-stone-500">{{ purchase.category }}</td>
                     <td class="py-2 text-stone-500">{{ purchase.date }}</td>
-                    <td class="py-2 text-right font-medium">${{ "%.2f"|format(purchase.amount) }}</td>
+                    <td class="py-2 text-right font-medium tabular-nums">${{ "%.2f"|format(purchase.amount) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -70,17 +70,17 @@ const ctx = document.getElementById('spendingChart');
 new Chart(ctx, {
     type: 'bar',
     data: {
-        labels: {{ months_json }},
+        labels: {{ months_json | safe }},
         datasets: [
             {
                 label: 'Spending',
-                data: {{ spending_json }},
+                data: {{ spending_json | safe }},
                 backgroundColor: 'rgba(239, 68, 68, 0.7)',
                 borderRadius: 4,
             },
             {
                 label: 'Monthly Income',
-                data: {{ income_line_json }},
+                data: {{ income_line_json | safe }},
                 type: 'line',
                 borderColor: 'rgba(34, 197, 94, 0.9)',
                 backgroundColor: 'transparent',
