@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 lg:px-8 py-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-stone-900">Recurring Income</h1>
+        <a href="{{ url('budget:recurring-income-create') }}" class="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700">+ Add Income</a>
+    </div>
+
+    {% if objects %}
+    <div class="bg-white rounded-xl border border-stone-200">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="text-left text-stone-400 border-b border-stone-200">
+                    <th class="px-4 py-3 font-medium">Name</th>
+                    <th class="px-4 py-3 font-medium">Frequency</th>
+                    <th class="px-4 py-3 font-medium text-right">Amount</th>
+                    <th class="px-4 py-3 font-medium text-right">Monthly</th>
+                    <th class="px-4 py-3 font-medium"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for income in objects %}
+                <tr class="border-b border-stone-100 hover:bg-stone-50">
+                    <td class="px-4 py-3">{{ income.name }}</td>
+                    <td class="px-4 py-3 text-stone-500 capitalize">{{ income.frequency }}</td>
+                    <td class="px-4 py-3 text-right">${{ "%.2f"|format(income.amount) }}</td>
+                    <td class="px-4 py-3 text-right font-medium">${{ "%.2f"|format(income.monthly_amount) }}</td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <a href="{{ url('budget:recurring-income-edit', pk=income.id) }}" class="text-stone-400 hover:text-stone-700">Edit</a>
+                        <a href="{{ url('budget:recurring-income-delete', pk=income.id) }}" class="text-red-400 hover:text-red-600">Delete</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="bg-white rounded-xl border border-stone-200 p-12 text-center">
+        <p class="text-stone-400">No recurring income yet.</p>
+        <a href="{{ url('budget:recurring-income-create') }}" class="mt-3 inline-block text-blue-600 text-sm">Add your first income source</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
