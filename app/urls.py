@@ -17,5 +17,6 @@ class AppRouter(Router):
         path("login/", views.LoginView, name="login"),
         path("private/", views.ExamplePrivateView),
         path("signup/", views.SignupView, name="signup"),
+        path("sw.js", views.ServiceWorkerView),
         path("", views.IndexView, name="index"),
     ]

@@ -1,8 +1,10 @@
+import os
 from typing import Any
 
 from plain.auth.views import AuthView
+from plain.http import Response
 from plain.passwords.views import PasswordLoginView, PasswordSignupView
-from plain.views import RedirectView, TemplateView
+from plain.views import RedirectView, TemplateView, View
 
 
 # An example of a base view that can be used on almost all app views,
@@ -39,3 +41,13 @@ class SignupView(BaseView, PasswordSignupView):
     template_name = "signup.html"
     html_title = "Sign up"
     login_required = False
+
+
+class ServiceWorkerView(View):
+    def get(self) -> Response:
+        sw_path = os.path.join(os.path.dirname(__file__), "assets", "sw.js")
+        with open(sw_path) as f:
+            content = f.read()
+        response = Response(content, content_type="application/javascript")
+        response.headers["Service-Worker-Allowed"] = "/"
+        return response

@@ -3,53 +3,132 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#228B22">
     <title>{{ html_title|default("Budget App") }}</title>
+    <link rel="manifest" href="/assets/manifest.json">
     {% tailwind_css %}
-</head>
-<body class="bg-stone-50">
-    {% block header %}
-    <header class="max-w-7xl mx-auto flex justify-between items-center p-4 lg:px-8">
-        <nav class="flex items-center gap-4">
-            <a href="{{ url('index') }}" class="text-sm text-stone-800 hover:text-stone-900 font-medium">Budget App</a>
-            {% if user %}
-            <a href="{{ url('budget:dashboard') }}" class="text-sm text-stone-600 hover:text-stone-900">Dashboard</a>
-            <a href="{{ url('budget:purchases') }}" class="text-sm text-stone-600 hover:text-stone-900">Purchases</a>
-            <a href="{{ url('budget:recurring-expenses') }}" class="text-sm text-stone-600 hover:text-stone-900">Expenses</a>
-            <a href="{{ url('budget:recurring-income') }}" class="text-sm text-stone-600 hover:text-stone-900">Income</a>
-            {% endif %}
-        </nav>
+    <style>
+        /* Declare layer order: bulma loses to Tailwind's layers */
+        @layer bulma, theme, base, components, utilities;
 
-        <nav class="flex items-center gap-6">
-            {% if user %}
-            <div class="relative group">
-                <div class="flex items-center gap-2 hover:bg-stone-50 rounded-full p-1 transition-colors cursor-pointer">
-                    <img src="{{ user.get_avatar_url() }}" alt="{{ user }}" title="{{ user }}" class="size-6 rounded-full border border-stone-200">
+        /* Load Bulma into a named layer so unlayered styles (toolbar's Tailwind) always win */
+        @import url("https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css") layer(bulma);
+
+        /* Prevent Bulma from affecting the Plain toolbar */
+        @layer bulma {
+            #plaintoolbar, #plaintoolbar * {
+                all: revert-layer;
+            }
+        }
+
+        /* Modal animations */
+        #htmx-modal { transition: opacity 0.2s ease; opacity: 0; pointer-events: none; }
+        #htmx-modal.is-active { opacity: 1; pointer-events: auto; }
+        #htmx-modal .modal-card { transform: translateY(-16px) scale(0.97); transition: transform 0.2s ease, opacity 0.2s ease; opacity: 0; }
+        #htmx-modal.is-active .modal-card { transform: translateY(0) scale(1); opacity: 1; }
+    </style>
+    <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+</head>
+<body>
+    {% block header %}
+    <nav class="navbar is-white has-shadow" role="navigation" aria-label="main navigation">
+        <div class="container">
+            <div class="navbar-brand">
+                <a href="{{ url('index') }}" class="navbar-item has-text-weight-semibold">Budget App</a>
+                <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="mainNavbar">
+                    <span aria-hidden="true"></span>
+                    <span aria-hidden="true"></span>
+                    <span aria-hidden="true"></span>
+                </a>
+            </div>
+            <div id="mainNavbar" class="navbar-menu">
+                <div class="navbar-start">
+                    {% if user %}
+                    <a href="{{ url('budget:dashboard') }}" class="navbar-item">Dashboard</a>
+                    <a href="{{ url('budget:purchases') }}" class="navbar-item">Purchases</a>
+                    <a href="{{ url('budget:recurring-expenses') }}" class="navbar-item">Expenses</a>
+                    <a href="{{ url('budget:recurring-income') }}" class="navbar-item">Income</a>
+                    <a href="{{ url('budget:categories') }}" class="navbar-item">Categories</a>
+                    <a href="{{ url('budget:tags') }}" class="navbar-item">Tags</a>
+                    {% endif %}
                 </div>
-                <div class="absolute right-0 mt-3 w-56 bg-white rounded-lg shadow-sm border border-stone-200 py-2 z-10 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
-                    <div class="px-4 py-3 border-b border-stone-50">
-                        <p class="text-sm text-stone-900 font-medium truncate">{{ user }}</p>
+                <div class="navbar-end">
+                    {% if user %}
+                    <div class="navbar-item has-dropdown is-hoverable">
+                        <a class="navbar-link">{{ user }}</a>
+                        <div class="navbar-dropdown is-right">
+                            {% if user.is_admin %}
+                            <a href="{{ url('admin:index') }}" class="navbar-item">Admin</a>
+                            <hr class="navbar-divider">
+                            {% endif %}
+                            <div class="navbar-item">
+                                <form action="{{ url('logout') }}" method="post">
+                                    <button type="submit" class="button is-ghost">Log out</button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
-                    <div class="py-1">
-                        <form action="{{ url('logout') }}" method="post">
-                            <button type="submit" class="cursor-pointer w-full text-left px-4 py-3 text-sm text-stone-800 hover:bg-stone-50 transition-colors flex items-center gap-2">
-                                <svg class="w-4 h-4 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                                </svg>
-                                Log out
-                            </button>
-                        </form>
+                    {% else %}
+                    <div class="navbar-item">
+                        <a href="{{ url('login') }}" class="button is-light">Log in</a>
                     </div>
+                    {% endif %}
                 </div>
             </div>
-            {% else %}
-            <a href="{{ url('login') }}" class="text-sm text-stone-800 hover:text-stone-900">Log in</a>
-            {% endif %}
-        </nav>
-    </header>
+        </div>
+    </nav>
     {% endblock %}
 
     {% block content required %}{% endblock %}
 
+    <!-- Shared modal -->
+    <div id="htmx-modal" class="modal">
+        <div class="modal-background"></div>
+        <div class="modal-card">
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
     {% toolbar %}
+
+    <script>
+    // Open modal when HTMX swaps content into #modal-content
+    document.body.addEventListener('htmx:afterSwap', function(e) {
+        if (e.target.id === 'modal-content') {
+            document.getElementById('htmx-modal').classList.add('is-active');
+        }
+    });
+
+    function closeModal() {
+        const modal = document.getElementById('htmx-modal');
+        modal.classList.remove('is-active');
+        modal.addEventListener('transitionend', function clear() {
+            document.getElementById('modal-content').innerHTML = '';
+            modal.removeEventListener('transitionend', clear);
+        });
+    }
+
+    // Close on background click
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelector('#htmx-modal .modal-background').addEventListener('click', closeModal);
+    });
+
+    // Navbar burger toggle
+    document.addEventListener('DOMContentLoaded', () => {
+        const burgers = document.querySelectorAll('.navbar-burger');
+        burgers.forEach(burger => {
+            burger.addEventListener('click', () => {
+                const target = document.getElementById(burger.dataset.target);
+                burger.classList.toggle('is-active');
+                target.classList.toggle('is-active');
+            });
+        });
+    });
+
+    // Register service worker
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    }
+    </script>
 </body>
 </html>

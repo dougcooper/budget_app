@@ -1,58 +1,76 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="py-12 px-4 flex items-center justify-center">
-    <div class="max-w-md w-full mx-auto">
-        <div class="bg-white rounded-xl shadow-lg/5 border border-stone-100 p-8">
-            <form action="." method="post" class="flex flex-col">
-                <h1 class="text-3xl font-semibold text-stone-900 text-center text-balance">Create an account</h1>
+<section class="section">
+    <div class="container">
+        <div class="columns is-centered">
+            <div class="column is-4">
+                <div class="box">
+                    <h1 class="title has-text-centered">Create an account</h1>
 
-                {% for error in form.non_field_errors %}
-                <div class="text-red-500 text-center border-red-500 border rounded-md p-2 mt-6">{{ error }}</div>
-                {% endfor %}
+                    <form action="." method="post">
+                        {% for error in form.non_field_errors %}
+                        <div class="notification is-danger is-light">{{ error }}</div>
+                        {% endfor %}
 
-                <label class="text-sm text-stone-800 mt-6" for="{{ form.email.html_id }}">Email</label>
-                <input
-                    class="border border-stone-200 rounded-md text-sm px-3 py-2 mt-1"
-                    type="email"
-                    name="{{ form.email.html_name }}"
-                    id="{{ form.email.html_id }}"
-                    value="{{ form.email.value() or '' }}"
-                    autocomplete="email"
-                    autofocus
-                    required>
-                {% if form.email.errors %}
-                <div class="text-red-500 text-sm mt-1">{{ form.email.errors|join(', ') }}</div>
-                {% endif %}
+                        <div class="field">
+                            <label class="label" for="{{ form.email.html_id }}">Email</label>
+                            <div class="control">
+                                <input
+                                    class="input{% if form.email.errors %} is-danger{% endif %}"
+                                    type="email"
+                                    name="{{ form.email.html_name }}"
+                                    id="{{ form.email.html_id }}"
+                                    value="{{ form.email.value() or '' }}"
+                                    autocomplete="email"
+                                    autofocus
+                                    required>
+                            </div>
+                            {% if form.email.errors %}
+                            <p class="help is-danger">{{ form.email.errors|join(', ') }}</p>
+                            {% endif %}
+                        </div>
 
-                <label class="text-sm text-stone-800 mt-4" for="{{ form.password.html_id }}">Password</label>
-                <input
-                    class="border border-stone-200 rounded-md text-sm px-3 py-2 mt-1"
-                    type="password"
-                    name="{{ form.password.html_name }}"
-                    id="{{ form.password.html_id }}"
-                    autocomplete="new-password"
-                    required>
-                {% if form.password.errors %}
-                <div class="text-red-500 text-sm mt-1">{{ form.password.errors|join(', ') }}</div>
-                {% endif %}
+                        <div class="field">
+                            <label class="label" for="{{ form.password.html_id }}">Password</label>
+                            <div class="control">
+                                <input
+                                    class="input{% if form.password.errors %} is-danger{% endif %}"
+                                    type="password"
+                                    name="{{ form.password.html_name }}"
+                                    id="{{ form.password.html_id }}"
+                                    autocomplete="new-password"
+                                    required>
+                            </div>
+                            {% if form.password.errors %}
+                            <p class="help is-danger">{{ form.password.errors|join(', ') }}</p>
+                            {% endif %}
+                        </div>
 
-                <label class="text-sm text-stone-800 mt-4" for="{{ form.confirm_password.html_id }}">Confirm password</label>
-                <input
-                    class="border border-stone-200 rounded-md text-sm px-3 py-2 mt-1"
-                    type="password"
-                    name="{{ form.confirm_password.html_name }}"
-                    id="{{ form.confirm_password.html_id }}"
-                    autocomplete="new-password"
-                    required>
+                        <div class="field">
+                            <label class="label" for="{{ form.confirm_password.html_id }}">Confirm password</label>
+                            <div class="control">
+                                <input
+                                    class="input"
+                                    type="password"
+                                    name="{{ form.confirm_password.html_name }}"
+                                    id="{{ form.confirm_password.html_id }}"
+                                    autocomplete="new-password"
+                                    required>
+                            </div>
+                        </div>
 
-                <button class="cursor-pointer bg-stone-900 hover:bg-stone-800 rounded-lg text-white px-4 py-2 text-sm transition-colors mt-6" type="submit">Sign up</button>
+                        <div class="field mt-5">
+                            <button class="button is-dark is-fullwidth" type="submit">Sign up</button>
+                        </div>
 
-                <div class="mt-6 text-center">
-                    <a href="{{ url('login') }}" class="text-sm text-stone-800 hover:text-stone-900">Log in with an existing account →</a>
+                        <p class="has-text-centered mt-4">
+                            <a href="{{ url('login') }}">Log in with an existing account →</a>
+                        </p>
+                    </form>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
-</div>
+</section>
 {% endblock %}
