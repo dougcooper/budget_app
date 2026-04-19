@@ -14,12 +14,36 @@ class FrequencyChoices(postgres.TextChoices):
 
 
 @postgres.register_model
+class Category(postgres.Model):
+    name: str = types.TextField()
+    created_at: datetime.datetime = types.DateTimeField(create_now=True)
+
+    model_options = postgres.Options(
+        ordering=["name"],
+        constraints=[
+            postgres.UniqueConstraint(
+                fields=["name"], name="budget_category_name_unique"
+            )
+        ],
+    )
+
+    def __str__(self) -> str:
+        return self.name
+
+
+@postgres.register_model
 class Purchase(postgres.Model):
     description: str = types.TextField()
     amount: Decimal = types.DecimalField(max_digits=10, decimal_places=2)
     date: datetime.date = types.DateField()
-    category: str = types.TextField(default="", required=False)
+    category: Category = types.ForeignKeyField(
+        "budget.Category", on_delete=postgres.CASCADE
+    )
+    store: str = types.TextField(default="", required=False)
     created_at: datetime.datetime = types.DateTimeField(create_now=True)
+    tags: types.ManyToManyManager = types.ManyToManyField(
+        "budget.Tag", through="budget.PurchaseTag"
+    )
 
     model_options = postgres.Options(
         ordering=["-date", "-created_at"],
@@ -37,7 +61,13 @@ class RecurringExpense(postgres.Model):
         choices=FrequencyChoices.choices,
         default=FrequencyChoices.MONTHLY,
     )
+    category: Category = types.ForeignKeyField(
+        "budget.Category", on_delete=postgres.CASCADE
+    )
     created_at: datetime.datetime = types.DateTimeField(create_now=True)
+    tags: types.ManyToManyManager = types.ManyToManyField(
+        "budget.Tag", through="budget.RecurringExpenseTag"
+    )
 
     model_options = postgres.Options(
         ordering=["name"],
@@ -53,6 +83,54 @@ class RecurringExpense(postgres.Model):
         elif self.frequency == FrequencyChoices.YEARLY:
             return self.amount / Decimal("12")
         return self.amount
+
+
+@postgres.register_model
+class Tag(postgres.Model):
+    name: str = types.TextField()
+    created_at: datetime.datetime = types.DateTimeField(create_now=True)
+
+    model_options = postgres.Options(
+        ordering=["name"],
+        constraints=[
+            postgres.UniqueConstraint(fields=["name"], name="budget_tag_name_unique")
+        ],
+    )
+
+    def __str__(self) -> str:
+        return self.name
+
+
+@postgres.register_model
+class PurchaseTag(postgres.Model):
+    purchase: Purchase = types.ForeignKeyField(
+        "budget.Purchase", on_delete=postgres.CASCADE
+    )
+    tag: Tag = types.ForeignKeyField("budget.Tag", on_delete=postgres.CASCADE)
+
+    model_options = postgres.Options(
+        constraints=[
+            postgres.UniqueConstraint(
+                fields=["purchase", "tag"], name="budget_purchasetag_unique"
+            )
+        ],
+    )
+
+
+@postgres.register_model
+class RecurringExpenseTag(postgres.Model):
+    expense: RecurringExpense = types.ForeignKeyField(
+        "budget.RecurringExpense", on_delete=postgres.CASCADE
+    )
+    tag: Tag = types.ForeignKeyField("budget.Tag", on_delete=postgres.CASCADE)
+
+    model_options = postgres.Options(
+        constraints=[
+            postgres.UniqueConstraint(
+                fields=["expense", "tag"], name="budget_recurringexpensetag_unique"
+            )
+        ],
+    )
 
 
 @postgres.register_model

@@ -9,19 +9,19 @@ from plain.admin.views import (
 )
 from plain.postgres.forms import ModelForm
 
-from .models import Purchase, RecurringExpense, RecurringIncome
+from .models import Category, Purchase, RecurringExpense, RecurringIncome
 
 
 class PurchaseForm(ModelForm):
     class Meta:
         model = Purchase
-        fields = ["description", "amount", "date", "category"]
+        fields = ["description", "amount", "date", "category", "store"]
 
 
 class RecurringExpenseForm(ModelForm):
     class Meta:
         model = RecurringExpense
-        fields = ["name", "amount", "frequency"]
+        fields = ["name", "amount", "frequency", "category"]
 
 
 class RecurringIncomeForm(ModelForm):
@@ -34,7 +34,7 @@ class RecurringIncomeForm(ModelForm):
 class PurchaseAdmin(AdminViewset):
     class ListView(AdminModelListView):
         model = Purchase
-        fields = ["id", "description", "amount", "date", "category"]
+        fields = ["id", "description", "store", "amount", "date", "category"]
         queryset_order = ["-date"]
         nav_icon = "cart"
 
@@ -95,3 +95,31 @@ class RecurringIncomeAdmin(AdminViewset):
 
     class DeleteView(AdminModelDeleteView):
         model = RecurringIncome
+
+
+class CategoryForm(ModelForm):
+    class Meta:
+        model = Category
+        fields = ["name"]
+
+
+@register_viewset
+class CategoryAdmin(AdminViewset):
+    class ListView(AdminModelListView):
+        model = Category
+        fields = ["id", "name"]
+        nav_icon = "tag"
+
+    class DetailView(AdminModelDetailView):
+        model = Category
+
+    class CreateView(AdminModelCreateView):
+        model = Category
+        form_class = CategoryForm
+
+    class UpdateView(AdminModelUpdateView):
+        model = Category
+        form_class = CategoryForm
+
+    class DeleteView(AdminModelDeleteView):
+        model = Category
