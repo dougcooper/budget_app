@@ -48,6 +48,20 @@
                             </div>
                             {% for error in form.category.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
                         </div>
+                        <div id="due-day-field" class="field" style="display:none;">
+                            <label class="label" for="{{ form.due_day.html_id }}">Due Day <span class="has-text-grey is-size-7">(day of month, 1–31)</span></label>
+                            <div class="control">
+                                <input class="input" type="number" min="1" max="31" name="{{ form.due_day.html_name }}" id="{{ form.due_day.html_id }}" value="{{ form.due_day.value() or '' }}">
+                            </div>
+                            {% for error in form.due_day.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div id="due-month-field" class="field" style="display:none;">
+                            <label class="label" for="{{ form.due_month.html_id }}">Due Month <span class="has-text-grey is-size-7">(1–12)</span></label>
+                            <div class="control">
+                                <input class="input" type="number" min="1" max="12" name="{{ form.due_month.html_name }}" id="{{ form.due_month.html_id }}" value="{{ form.due_month.value() or '' }}">
+                            </div>
+                            {% for error in form.due_month.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
                         <div class="field is-grouped mt-5">
                             <div class="control">
                                 <button type="submit" class="button is-link">Save</button>
@@ -63,3 +77,22 @@
     </div>
 </section>
 {% endblock %}
+
+<script>
+(function() {
+    const freqEl = document.getElementById('{{ form.frequency.html_id }}');
+    const dueDayField = document.getElementById('due-day-field');
+    const dueMonthField = document.getElementById('due-month-field');
+
+    function update() {
+        const v = freqEl.value;
+        const showDay = ['monthly', 'quarterly'].includes(v);
+        const showMonth = v === 'annual';
+        dueDayField.style.display = (showDay || showMonth) ? '' : 'none';
+        dueMonthField.style.display = showMonth ? '' : 'none';
+    }
+
+    freqEl.addEventListener('change', update);
+    update();
+})();
+</script>

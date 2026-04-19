@@ -27,6 +27,7 @@
                     <tr>
                         <th>Name</th>
                         <th>Frequency</th>
+                        <th>Due</th>
                         <th class="has-text-right">Amount</th>
                         <th class="has-text-right">Monthly</th>
                         <th></th>
@@ -37,6 +38,15 @@
                     <tr>
                         <td>{{ expense.name }}</td>
                         <td class="is-capitalized">{{ expense.frequency }}</td>
+                        <td class="has-text-grey is-size-7">
+                            {% if expense.due_day and expense.due_month %}
+                                {{ expense.due_month }}/{{ expense.due_day }}
+                            {% elif expense.due_day %}
+                                Day {{ expense.due_day }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
                         <td class="has-text-right">${{ "%.2f"|format(expense.amount) }}</td>
                         <td class="has-text-right">${{ "%.2f"|format(expense.monthly_amount) }}</td>
                         <td class="has-text-right">
@@ -62,7 +72,7 @@
                 <div class="is-flex is-justify-content-space-between is-align-items-start">
                     <div>
                         <p class="has-text-weight-semibold">{{ expense.name }}</p>
-                        <p class="is-size-7 has-text-grey is-capitalized">{{ expense.frequency }}</p>
+                        <p class="is-size-7 has-text-grey is-capitalized">{{ expense.frequency }}{% if expense.due_day and expense.due_month %} · due {{ expense.due_month }}/{{ expense.due_day }}{% elif expense.due_day %} · due day {{ expense.due_day }}{% endif %}</p>
                     </div>
                     <div class="has-text-right ml-4">
                         <p class="has-text-weight-bold">${{ "%.2f"|format(expense.monthly_amount) }}<span class="is-size-7 has-text-grey">/mo</span></p>

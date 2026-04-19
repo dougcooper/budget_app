@@ -9,8 +9,10 @@ from plain.postgres import types
 
 class FrequencyChoices(postgres.TextChoices):
     WEEKLY = "weekly", "Weekly"
+    BIWEEKLY = "biweekly", "Bi-Weekly"
     MONTHLY = "monthly", "Monthly"
-    YEARLY = "yearly", "Yearly"
+    QUARTERLY = "quarterly", "Quarterly"
+    ANNUAL = "annual", "Annual"
 
 
 @postgres.register_model
@@ -64,6 +66,8 @@ class RecurringExpense(postgres.Model):
     category: Category = types.ForeignKeyField(
         "budget.Category", on_delete=postgres.CASCADE
     )
+    due_day: int | None = types.IntegerField(allow_null=True, required=False)
+    due_month: int | None = types.IntegerField(allow_null=True, required=False)
     created_at: datetime.datetime = types.DateTimeField(create_now=True)
     tags: types.ManyToManyManager = types.ManyToManyField(
         "budget.Tag", through="budget.RecurringExpenseTag"
@@ -79,10 +83,14 @@ class RecurringExpense(postgres.Model):
     @property
     def monthly_amount(self) -> Decimal:
         if self.frequency == FrequencyChoices.WEEKLY:
-            return self.amount * Decimal("4.333")
-        elif self.frequency == FrequencyChoices.YEARLY:
+            return self.amount * Decimal("52") / Decimal("12")
+        elif self.frequency == FrequencyChoices.BIWEEKLY:
+            return self.amount * Decimal("26") / Decimal("12")
+        elif self.frequency == FrequencyChoices.QUARTERLY:
+            return self.amount / Decimal("3")
+        elif self.frequency == FrequencyChoices.ANNUAL:
             return self.amount / Decimal("12")
-        return self.amount
+        return self.amount  # monthly
 
 
 @postgres.register_model
@@ -153,7 +161,11 @@ class RecurringIncome(postgres.Model):
     @property
     def monthly_amount(self) -> Decimal:
         if self.frequency == FrequencyChoices.WEEKLY:
-            return self.amount * Decimal("4.333")
-        elif self.frequency == FrequencyChoices.YEARLY:
+            return self.amount * Decimal("52") / Decimal("12")
+        elif self.frequency == FrequencyChoices.BIWEEKLY:
+            return self.amount * Decimal("26") / Decimal("12")
+        elif self.frequency == FrequencyChoices.QUARTERLY:
+            return self.amount / Decimal("3")
+        elif self.frequency == FrequencyChoices.ANNUAL:
             return self.amount / Decimal("12")
-        return self.amount
+        return self.amount  # monthly

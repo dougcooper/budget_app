@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, cast
 
 from plain.auth.views import AuthView
+from plain.forms import ValidationError
 from plain.http import RedirectResponse, Request, Response
 from plain.postgres.forms import ModelForm, ModelMultipleChoiceField
 from plain.views import CreateView, DeleteView, ListView, TemplateView, UpdateView
@@ -366,7 +367,17 @@ class RecurringExpenseForm(ModelForm):
 
     class Meta:
         model = RecurringExpense
-        fields = ["name", "amount", "frequency", "category"]
+        fields = ["name", "amount", "frequency", "category", "due_day", "due_month"]
+
+    def clean(self) -> dict:
+        cleaned = super().clean()
+        due_day = cleaned.get("due_day")
+        due_month = cleaned.get("due_month")
+        if due_day is not None and not (1 <= due_day <= 31):
+            self.add_error("due_day", ValidationError("Must be between 1 and 31."))
+        if due_month is not None and not (1 <= due_month <= 12):
+            self.add_error("due_month", ValidationError("Must be between 1 and 12."))
+        return cleaned
 
 
 class RecurringExpenseListView(BudgetBaseView, ListView):
