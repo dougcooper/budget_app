@@ -1,0 +1,15 @@
+<header class="modal-card-head">
+    <p class="modal-card-title">Delete Recurring Income</p>
+    <button class="delete" aria-label="close" onclick="closeModal()"></button>
+</header>
+<section class="modal-card-body">
+    <p>Are you sure you want to delete <strong>{{ object }}</strong>?</p>
+</section>
+<footer class="modal-card-foot">
+    <div class="buttons">
+        <form method="post" hx-post="{{ request.path }}" hx-target="#modal-content" hx-swap="innerHTML">
+            <button type="submit" class="button is-danger">Delete</button>
+        </form>
+        <button type="button" class="button" onclick="closeModal()">Cancel</button>
+    </div>
+</footer>

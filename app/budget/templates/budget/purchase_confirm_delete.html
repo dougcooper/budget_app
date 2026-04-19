@@ -1,16 +1,26 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-lg mx-auto px-4 py-8">
-    <div class="bg-white rounded-xl border border-stone-200 p-6">
-        <h1 class="text-xl font-bold text-stone-900 mb-2 text-balance">Delete Purchase</h1>
-        <p class="text-stone-600 mb-6 text-pretty">Are you sure you want to delete <strong>{{ object }}</strong>?</p>
-        <form method="post">
-            <div class="flex gap-3">
-                <button type="submit" class="bg-red-600 text-white px-5 py-2 rounded-lg text-sm hover:bg-red-700">Delete</button>
-                <a href="{{ url('budget:purchases') }}" class="text-sm text-stone-500 px-4 py-2 hover:text-stone-700">Cancel</a>
+<section class="section">
+    <div class="container">
+        <div class="columns is-centered">
+            <div class="column is-6">
+                <div class="box">
+                    <h1 class="title">Delete Purchase</h1>
+                    <p class="mb-5">Are you sure you want to delete <strong>{{ object }}</strong>?</p>
+                    <form method="post">
+                        <div class="field is-grouped">
+                            <div class="control">
+                                <button type="submit" class="button is-danger">Delete</button>
+                            </div>
+                            <div class="control">
+                                <a href="{{ url('budget:purchases') }}" class="button is-light">Cancel</a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
             </div>
-        </form>
+        </div>
     </div>
-</div>
+</section>
 {% endblock %}

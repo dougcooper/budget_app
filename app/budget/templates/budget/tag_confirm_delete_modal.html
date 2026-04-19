@@ -1,0 +1,13 @@
+<header class="modal-card-head">
+    <p class="modal-card-title">Delete Tag</p>
+    <button class="delete" aria-label="close" onclick="closeModal()"></button>
+</header>
+<section class="modal-card-body">
+    <p>Delete tag <strong>{{ object.name }}</strong>? This removes it from all purchases and expenses.</p>
+</section>
+<footer class="modal-card-foot">
+    <form method="post" hx-post="{{ request.path }}" hx-target="#modal-content" hx-swap="innerHTML">
+        <button type="submit" class="button is-danger">Delete</button>
+    </form>
+    <button type="button" class="button ml-2" onclick="closeModal()">Cancel</button>
+</footer>

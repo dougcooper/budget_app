@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <div class="columns is-centered">
+            <div class="column is-6">
+                <h1 class="title">Delete Category</h1>
+                <div class="box">
+                    <p>Are you sure you want to delete <strong>{{ object.name }}</strong>?</p>
+                    <p class="has-text-danger is-size-7 mt-2">This will also delete all purchases and recurring expenses in this category.</p>
+                    <form method="post" class="mt-4">
+                        <div class="field is-grouped">
+                            <div class="control">
+                                <button type="submit" class="button is-danger">Delete</button>
+                            </div>
+                            <div class="control">
+                                <a href="{{ url('budget:categories') }}" class="button is-light">Cancel</a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

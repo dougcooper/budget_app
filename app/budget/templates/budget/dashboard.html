@@ -1,68 +1,101 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 lg:px-8 py-8">
-    <div class="mb-8">
-        <h1 class="text-2xl font-bold text-stone-900 text-balance">Dashboard — {{ current_year }}</h1>
-    </div>
+<section class="section">
+    <div class="container">
+        <h1 class="title">Dashboard — {{ current_year }}</h1>
 
-    <!-- Summary Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div class="bg-white rounded-xl border border-stone-200 p-6">
-            <p class="text-sm text-stone-500 mb-1">Monthly Income</p>
-            <p class="text-2xl font-bold text-green-600 tabular-nums">${{ "%.2f"|format(total_monthly_income) }}</p>
+        <!-- Summary Cards -->
+        <div class="columns mb-5">
+            <div class="column">
+                <div class="box has-text-centered">
+                    <p class="heading">Monthly Recurring Expenses</p>
+                    <p class="title has-text-danger">${{ "%.2f"|format(total_monthly_expenses) }}</p>
+                </div>
+            </div>
+            <div class="column">
+                <div class="box has-text-centered">
+                    <p class="heading">Cash Remaining This Month</p>
+                    <p class="title {% if cash_remaining >= 0 %}has-text-dark{% else %}has-text-danger{% endif %}">
+                        ${{ "%.2f"|format(cash_remaining) }}
+                    </p>
+                    <p class="is-size-7 has-text-grey">income − recurring expenses − purchases</p>
+                </div>
+            </div>
         </div>
-        <div class="bg-white rounded-xl border border-stone-200 p-6">
-            <p class="text-sm text-stone-500 mb-1">Monthly Recurring Expenses</p>
-            <p class="text-2xl font-bold text-red-500 tabular-nums">${{ "%.2f"|format(total_monthly_expenses) }}</p>
-        </div>
-        <div class="bg-white rounded-xl border border-stone-200 p-6">
-            <p class="text-sm text-stone-500 mb-1">Cash Remaining This Month</p>
-            <p class="text-2xl font-bold tabular-nums {% if cash_remaining >= 0 %}text-stone-800{% else %}text-red-600{% endif %}">
-                ${{ "%.2f"|format(cash_remaining) }}
-            </p>
-            <p class="text-xs text-stone-400 mt-1 text-pretty">income − recurring expenses − purchases</p>
-        </div>
-    </div>
 
-    <!-- Bar Chart -->
-    <div class="bg-white rounded-xl border border-stone-200 p-6 mb-8">
-        <h2 class="text-base font-semibold text-stone-700 mb-4">Monthly Spending vs. Income ({{ current_year }})</h2>
-        <canvas id="spendingChart" height="100"></canvas>
-    </div>
-
-    <!-- Recent Purchases -->
-    <div class="bg-white rounded-xl border border-stone-200 p-6">
-        <div class="flex justify-between items-center mb-4">
-            <h2 class="text-base font-semibold text-stone-700">Recent Purchases</h2>
-            <a href="{{ url('budget:purchase-create') }}" class="text-sm text-blue-600 hover:text-blue-700">+ Add</a>
+        <!-- Bar Chart -->
+        <div class="box mb-5">
+            <h2 class="subtitle">Monthly Spending ({{ current_year }})</h2>
+            <canvas id="spendingChart" height="100"></canvas>
         </div>
-        {% if recent_purchases %}
-        <table class="w-full text-sm">
-            <thead>
-                <tr class="text-left text-stone-400 border-b border-stone-100">
-                    <th class="pb-2 font-medium">Description</th>
-                    <th class="pb-2 font-medium">Category</th>
-                    <th class="pb-2 font-medium">Date</th>
-                    <th class="pb-2 font-medium text-right">Amount</th>
-                </tr>
-            </thead>
-            <tbody>
+
+        <!-- Pie Chart -->
+        <div class="box mb-5">
+            <h2 class="subtitle">Spending by Category</h2>
+            <div style="max-width: 400px; margin: 0 auto;">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Recent Purchases -->
+        <div class="box">
+            <div class="is-flex is-justify-content-space-between is-align-items-center mb-4">
+                <h2 class="subtitle mb-0">Recent Purchases</h2>
+                <button class="button is-small is-link is-light is-hidden-mobile"
+                    hx-get="{{ url('budget:purchase-create') }}"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">+ Add</button>
+            </div>
+
+            {# Mobile FAB #}
+            <button class="is-hidden-tablet"
+                hx-get="{{ url('budget:purchase-create') }}"
+                hx-target="#modal-content"
+                hx-swap="innerHTML"
+                style="position:fixed;bottom:4rem;right:1.5rem;z-index:100;width:3.5rem;height:3.5rem;border-radius:50%;background:#485fc7;color:#fff;border:none;font-size:1.75rem;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,0.25);cursor:pointer;">+</button>
+            {% if recent_purchases %}
+            {# Desktop table #}
+            <div class="is-hidden-mobile">
+            <table class="table is-fullwidth is-striped is-hoverable">
+                <thead>
+                    <tr>
+                        <th>Description</th>
+                        <th>Category</th>
+                        <th>Date</th>
+                        <th class="has-text-right">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for purchase in recent_purchases %}
+                    <tr>
+                        <td>{{ purchase.description }}</td>
+                        <td>{{ purchase.category }}</td>
+                        <td>{{ purchase.date }}</td>
+                        <td class="has-text-right">${{ "%.2f"|format(purchase.amount) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {# Mobile cards #}
+            <div class="is-hidden-tablet">
                 {% for purchase in recent_purchases %}
-                <tr class="border-b border-stone-50 hover:bg-stone-50">
-                    <td class="py-2">{{ purchase.description }}</td>
-                    <td class="py-2 text-stone-500">{{ purchase.category }}</td>
-                    <td class="py-2 text-stone-500">{{ purchase.date }}</td>
-                    <td class="py-2 text-right font-medium tabular-nums">${{ "%.2f"|format(purchase.amount) }}</td>
-                </tr>
+                <div class="is-flex is-justify-content-space-between is-align-items-start py-3" style="border-bottom: 1px solid #f5f5f5;">
+                    <div>
+                        <p class="has-text-weight-semibold">{{ purchase.description }}</p>
+                        <p class="is-size-7 has-text-grey">{{ purchase.category }} · {{ purchase.date }}</p>
+                    </div>
+                    <p class="has-text-weight-bold ml-4">${{ "%.2f"|format(purchase.amount) }}</p>
+                </div>
                 {% endfor %}
-            </tbody>
-        </table>
-        {% else %}
-        <p class="text-stone-400 text-sm">No purchases yet. <a href="{{ url('budget:purchase-create') }}" class="text-blue-600">Add one.</a></p>
-        {% endif %}
+            </div>
+            {% else %}
+            <p class="has-text-grey">No purchases yet. <button class="button is-small is-ghost p-0" hx-get="{{ url('budget:purchase-create') }}" hx-target="#modal-content" hx-swap="innerHTML">Add one.</button></p>
+            {% endif %}
+        </div>
     </div>
-</div>
+</section>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 <script>
@@ -73,20 +106,18 @@ new Chart(ctx, {
         labels: {{ months_json | safe }},
         datasets: [
             {
-                label: 'Spending',
+                label: 'Spent',
                 data: {{ spending_json | safe }},
                 backgroundColor: 'rgba(239, 68, 68, 0.7)',
-                borderRadius: 4,
+                borderRadius: 0,
+                stack: 'budget',
             },
             {
-                label: 'Monthly Income',
-                data: {{ income_line_json | safe }},
-                type: 'line',
-                borderColor: 'rgba(34, 197, 94, 0.9)',
-                backgroundColor: 'transparent',
-                borderWidth: 2,
-                pointRadius: 0,
-                tension: 0,
+                label: 'Remaining',
+                data: {{ cash_remaining_json | safe }},
+                backgroundColor: 'rgba(34, 197, 94, 0.5)',
+                borderRadius: 4,
+                stack: 'budget',
             }
         ]
     },
@@ -96,19 +127,49 @@ new Chart(ctx, {
             legend: { position: 'top' },
             tooltip: {
                 callbacks: {
-                    label: ctx => '$' + ctx.parsed.y.toFixed(2)
+                    label: ctx => ctx.dataset.label + ': $' + ctx.parsed.y.toFixed(2)
                 }
             }
         },
         scales: {
+            x: { stacked: true },
             y: {
+                stacked: true,
                 beginAtZero: true,
-                ticks: {
-                    callback: v => '$' + v
-                }
+                ticks: { callback: v => '$' + v }
             }
         }
     }
 });
+</script>
+<script>
+const categoryCtx = document.getElementById('categoryChart');
+const categoryLabels = {{ category_labels_json | safe }};
+const categoryAmounts = {{ category_amounts_json | safe }};
+if (categoryLabels.length > 0) {
+    new Chart(categoryCtx, {
+        type: 'doughnut',
+        data: {
+            labels: categoryLabels,
+            datasets: [{
+                data: categoryAmounts,
+                borderWidth: 1,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'right' },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => ctx.label + ': $' + ctx.parsed.toFixed(2)
+                    }
+                }
+            }
+        }
+    });
+} else {
+    categoryCtx.parentElement.innerHTML = '<p class="has-text-grey has-text-centered">No category data yet.</p>';
+}
 </script>
 {% endblock %}

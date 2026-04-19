@@ -1,0 +1,23 @@
+{# Reusable category field block for purchase and recurring expense modals.
+   Requires: form, categories, selected_category_id (optional) #}
+<div id="category-field-block" class="field">
+    <label class="label" for="{{ form.category.html_id }}">Category</label>
+    <div class="control">
+        <div class="select is-fullwidth">
+            <select name="{{ form.category.html_name }}" id="{{ form.category.html_id }}" required>
+                {% for cat in categories %}
+                <option value="{{ cat.id }}" {% if form.category.value()|string == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    {% for error in form.category.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+    <div class="mt-2">
+        <button type="button" class="button is-small is-ghost p-0"
+                style="height:auto"
+                hx-get="{{ url('budget:category-quick-create') }}"
+                hx-target="#inline-category-form"
+                hx-swap="innerHTML">+ New Category</button>
+    </div>
+    <div id="inline-category-form"></div>
+</div>

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <div class="is-flex is-justify-content-space-between is-align-items-center mb-5">
+            <h1 class="title mb-0">{{ category.name }}</h1>
+            <div class="buttons">
+                <a href="{{ url('budget:category-edit', pk=category.id) }}" class="button is-light">Edit</a>
+                <a href="{{ url('budget:category-delete', pk=category.id) }}" class="button is-danger is-light">Delete</a>
+                <a href="{{ url('budget:categories') }}" class="button is-light">All Categories</a>
+            </div>
+        </div>
+
+        {# Purchases #}
+        <h2 class="subtitle mb-3">Purchases</h2>
+        {% if purchases %}
+
+        {# Desktop table #}
+        <div class="is-hidden-mobile box p-0 mb-5">
+            <table class="table is-fullwidth is-striped is-hoverable mb-0">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Store</th>
+                        <th class="has-text-right">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in purchases %}
+                    <tr>
+                        <td>{{ p.date }}</td>
+                        <td>{{ p.description }}</td>
+                        <td>{{ p.store or "—" }}</td>
+                        <td class="has-text-right">${{ "%.2f"|format(p.amount) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3" class="has-text-weight-semibold">Total</td>
+                        <td class="has-text-right has-text-weight-semibold">${{ "%.2f"|format(purchase_total) }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        {# Mobile cards #}
+        <div class="is-hidden-tablet mb-5">
+            {% for p in purchases %}
+            <div class="box py-3 px-4 mb-2">
+                <div class="is-flex is-justify-content-space-between is-align-items-baseline">
+                    <span class="has-text-weight-semibold">{{ p.description }}</span>
+                    <span class="has-text-weight-semibold">${{ "%.2f"|format(p.amount) }}</span>
+                </div>
+                <div class="is-flex is-justify-content-space-between mt-1">
+                    <span class="has-text-grey is-size-7">{{ p.date }}</span>
+                    {% if p.store %}<span class="has-text-grey is-size-7">{{ p.store }}</span>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+            <div class="has-text-right has-text-weight-semibold pr-1">Total: ${{ "%.2f"|format(purchase_total) }}</div>
+        </div>
+
+        {% else %}
+        <div class="box mb-5">
+            <p class="has-text-grey">No purchases in this category.</p>
+        </div>
+        {% endif %}
+
+        {# Recurring Expenses #}
+        <h2 class="subtitle mb-3">Recurring Expenses</h2>
+        {% if expenses %}
+
+        {# Desktop table #}
+        <div class="is-hidden-mobile box p-0">
+            <table class="table is-fullwidth is-striped is-hoverable mb-0">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Frequency</th>
+                        <th class="has-text-right">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in expenses %}
+                    <tr>
+                        <td>{{ e.name }}</td>
+                        <td>{{ e.frequency }}</td>
+                        <td class="has-text-right">${{ "%.2f"|format(e.amount) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {# Mobile cards #}
+        <div class="is-hidden-tablet">
+            {% for e in expenses %}
+            <div class="box py-3 px-4 mb-2">
+                <div class="is-flex is-justify-content-space-between is-align-items-baseline">
+                    <span class="has-text-weight-semibold">{{ e.name }}</span>
+                    <span class="has-text-weight-semibold">${{ "%.2f"|format(e.amount) }}</span>
+                </div>
+                <div class="mt-1">
+                    <span class="has-text-grey is-size-7">{{ e.frequency }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% else %}
+        <div class="box">
+            <p class="has-text-grey">No recurring expenses in this category.</p>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

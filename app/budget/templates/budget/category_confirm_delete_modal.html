@@ -1,0 +1,14 @@
+<header class="modal-card-head">
+    <p class="modal-card-title">Delete Category</p>
+    <button class="delete" aria-label="close" onclick="closeModal()"></button>
+</header>
+<section class="modal-card-body">
+    <p>Are you sure you want to delete <strong>{{ object.name }}</strong>?</p>
+    <p class="has-text-danger is-size-7 mt-2">This will also delete all purchases and recurring expenses in this category.</p>
+</section>
+<footer class="modal-card-foot">
+    <form method="post" hx-post="{{ request.path }}" hx-target="#modal-content" hx-swap="innerHTML">
+        <button type="submit" class="button is-danger">Delete</button>
+    </form>
+    <button type="button" class="button ml-2" onclick="closeModal()">Cancel</button>
+</footer>

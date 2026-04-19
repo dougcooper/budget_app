@@ -9,6 +9,8 @@ class BudgetRouter(Router):
         path("", views.DashboardView, name="dashboard"),
         # Purchases
         path("purchases/", views.PurchaseListView, name="purchases"),
+        path("purchases/export/", views.PurchaseExportView, name="purchase-export"),
+        path("purchases/import/", views.PurchaseImportView, name="purchase-import"),
         path("purchases/new/", views.PurchaseCreateView, name="purchase-create"),
         path(
             "purchases/<int:pk>/edit/", views.PurchaseUpdateView, name="purchase-edit"
@@ -57,5 +59,37 @@ class BudgetRouter(Router):
             "recurring-income/<int:pk>/delete/",
             views.RecurringIncomeDeleteView,
             name="recurring-income-delete",
+        ),
+        # Categories
+        path("categories/", views.CategoryListView, name="categories"),
+        path("categories/new/", views.CategoryCreateView, name="category-create"),
+        path(
+            "categories/quick-create/",
+            views.CategoryQuickCreateView,
+            name="category-quick-create",
+        ),
+        path("categories/<int:pk>/", views.CategoryDetailView, name="category-detail"),
+        path(
+            "categories/<int:pk>/edit/", views.CategoryUpdateView, name="category-edit"
+        ),
+        path(
+            "categories/<int:pk>/delete/",
+            views.CategoryDeleteView,
+            name="category-delete",
+        ),
+        # Tags
+        path("tags/", views.TagListView, name="tags"),
+        path("tags/new/", views.TagCreateView, name="tag-create"),
+        path(
+            "tags/quick-create/",
+            views.TagQuickCreateView,
+            name="tag-quick-create",
+        ),
+        path("tags/<int:pk>/", views.TagDetailView, name="tag-detail"),
+        path("tags/<int:pk>/edit/", views.TagUpdateView, name="tag-edit"),
+        path(
+            "tags/<int:pk>/delete/",
+            views.TagDeleteView,
+            name="tag-delete",
         ),
     ]

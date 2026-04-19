@@ -1,45 +1,97 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 lg:px-8 py-8">
-    <div class="flex justify-between items-center mb-6">
-        <h1 class="text-2xl font-bold text-stone-900 text-balance">Recurring Income</h1>
-        <a href="{{ url('budget:recurring-income-create') }}" class="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700">+ Add Income</a>
-    </div>
+<section class="section">
+    <div class="container">
+        <div class="is-flex is-justify-content-space-between is-align-items-center mb-5">
+            <h1 class="title mb-0">Recurring Income</h1>
+            <button class="button is-link is-hidden-mobile"
+                hx-get="{{ url('budget:recurring-income-create') }}"
+                hx-target="#modal-content"
+                hx-swap="innerHTML">+ Add Income</button>
+        </div>
 
-    {% if objects %}
-    <div class="bg-white rounded-xl border border-stone-200">
-        <table class="w-full text-sm">
-            <thead>
-                <tr class="text-left text-stone-400 border-b border-stone-200">
-                    <th class="px-4 py-3 font-medium">Name</th>
-                    <th class="px-4 py-3 font-medium">Frequency</th>
-                    <th class="px-4 py-3 font-medium text-right">Amount</th>
-                    <th class="px-4 py-3 font-medium text-right">Monthly</th>
-                    <th class="px-4 py-3 font-medium"></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for income in objects %}
-                <tr class="border-b border-stone-100 hover:bg-stone-50">
-                    <td class="px-4 py-3">{{ income.name }}</td>
-                    <td class="px-4 py-3 text-stone-500 capitalize">{{ income.frequency }}</td>
-                    <td class="px-4 py-3 text-right tabular-nums">${{ "%.2f"|format(income.amount) }}</td>
-                    <td class="px-4 py-3 text-right font-medium tabular-nums">${{ "%.2f"|format(income.monthly_amount) }}</td>
-                    <td class="px-4 py-3 text-right space-x-2">
-                        <a href="{{ url('budget:recurring-income-edit', pk=income.id) }}" class="text-stone-400 hover:text-stone-700">Edit</a>
-                        <a href="{{ url('budget:recurring-income-delete', pk=income.id) }}" class="text-red-400 hover:text-red-600">Delete</a>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        {# Mobile FAB #}
+        <button class="is-hidden-tablet"
+            hx-get="{{ url('budget:recurring-income-create') }}"
+            hx-target="#modal-content"
+            hx-swap="innerHTML"
+            style="position:fixed;bottom:4rem;right:1.5rem;z-index:100;width:3.5rem;height:3.5rem;border-radius:50%;background:#485fc7;color:#fff;border:none;font-size:1.75rem;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,0.25);cursor:pointer;">+</button>
+
+        {% if objects %}
+
+        {# Desktop table #}
+        <div class="is-hidden-mobile box p-0">
+            <table class="table is-fullwidth is-striped is-hoverable mb-0">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Frequency</th>
+                        <th class="has-text-right">Amount</th>
+                        <th class="has-text-right">Monthly</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for income in objects %}
+                    <tr>
+                        <td>{{ income.name }}</td>
+                        <td class="is-capitalized">{{ income.frequency }}</td>
+                        <td class="has-text-right">${{ "%.2f"|format(income.amount) }}</td>
+                        <td class="has-text-right">${{ "%.2f"|format(income.monthly_amount) }}</td>
+                        <td class="has-text-right">
+                            <button class="button is-small is-light mr-1"
+                                hx-get="{{ url('budget:recurring-income-edit', pk=income.id) }}"
+                                hx-target="#modal-content"
+                                hx-swap="innerHTML">Edit</button>
+                            <button class="button is-small is-danger is-light"
+                                hx-get="{{ url('budget:recurring-income-delete', pk=income.id) }}"
+                                hx-target="#modal-content"
+                                hx-swap="innerHTML">Delete</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {# Mobile cards #}
+        <div class="is-hidden-tablet">
+            {% for income in objects %}
+            <div class="box mb-3">
+                <div class="is-flex is-justify-content-space-between is-align-items-start">
+                    <div>
+                        <p class="has-text-weight-semibold">{{ income.name }}</p>
+                        <p class="is-size-7 has-text-grey is-capitalized">{{ income.frequency }}</p>
+                    </div>
+                    <div class="has-text-right ml-4">
+                        <p class="has-text-weight-bold">${{ "%.2f"|format(income.monthly_amount) }}<span class="is-size-7 has-text-grey">/mo</span></p>
+                        <p class="is-size-7 has-text-grey">${{ "%.2f"|format(income.amount) }} per {{ income.frequency }}</p>
+                    </div>
+                </div>
+                <div class="buttons mt-3 mb-0">
+                    <button class="button is-small is-light"
+                        hx-get="{{ url('budget:recurring-income-edit', pk=income.id) }}"
+                        hx-target="#modal-content"
+                        hx-swap="innerHTML">Edit</button>
+                    <button class="button is-small is-danger is-light"
+                        hx-get="{{ url('budget:recurring-income-delete', pk=income.id) }}"
+                        hx-target="#modal-content"
+                        hx-swap="innerHTML">Delete</button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% else %}
+        <div class="box has-text-centered py-6">
+            <p class="has-text-grey mb-4">No recurring income yet.</p>
+            <button class="button is-link"
+                hx-get="{{ url('budget:recurring-income-create') }}"
+                hx-target="#modal-content"
+                hx-swap="innerHTML">Add your first income source</button>
+        </div>
+        {% endif %}
     </div>
-    {% else %}
-    <div class="bg-white rounded-xl border border-stone-200 p-12 text-center">
-        <p class="text-stone-400 mb-3">No recurring income yet.</p>
-        <a href="{{ url('budget:recurring-income-create') }}" class="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700">Add your first income source</a>
-    </div>
-    {% endif %}
-</div>
+</section>
 {% endblock %}

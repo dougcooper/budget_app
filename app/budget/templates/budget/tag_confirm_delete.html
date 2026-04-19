@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <div class="columns is-centered">
+            <div class="column is-6">
+                <h1 class="title">Delete Tag</h1>
+                <div class="box">
+                    <p>Delete tag <strong>{{ object.name }}</strong>? This removes it from all purchases and expenses.</p>
+                    <form method="post" class="mt-4">
+                        <div class="buttons">
+                            <button type="submit" class="button is-danger">Delete</button>
+                            <a href="{{ url('budget:tags') }}" class="button is-light">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

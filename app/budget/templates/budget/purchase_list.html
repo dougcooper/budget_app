@@ -1,45 +1,118 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 lg:px-8 py-8">
-    <div class="flex justify-between items-center mb-6">
-        <h1 class="text-2xl font-bold text-stone-900 text-balance">Purchases</h1>
-        <a href="{{ url('budget:purchase-create') }}" class="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700">+ Add Purchase</a>
-    </div>
+<section class="section">
+    <div class="container">
+        <div class="is-flex is-justify-content-space-between is-align-items-center mb-5">
+            <div class="is-flex is-align-items-center" style="gap:0.75rem;">
+                <h1 class="title mb-0">Purchases</h1>
+                <div class="dropdown" id="csv-dropdown">
+                    <div class="dropdown-trigger">
+                        <button class="button is-small is-white" aria-haspopup="true" aria-controls="csv-dropdown-menu" onclick="document.getElementById('csv-dropdown').classList.toggle('is-active')" style="font-size:1.2rem;letter-spacing:0.05em;">&#8942;</button>
+                    </div>
+                    <div class="dropdown-menu" id="csv-dropdown-menu" role="menu">
+                        <div class="dropdown-content">
+                            <a href="{{ url('budget:purchase-export') }}" class="dropdown-item">Export CSV</a>
+                            <a href="{{ url('budget:purchase-import') }}" class="dropdown-item">Import CSV</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="buttons">
+                <button class="button is-link is-hidden-mobile"
+                    hx-get="{{ url('budget:purchase-create') }}"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">+ Add Purchase</button>
+            </div>
+        </div>
 
-    {% if objects %}
-    <div class="bg-white rounded-xl border border-stone-200">
-        <table class="w-full text-sm">
-            <thead>
-                <tr class="text-left text-stone-400 border-b border-stone-200">
-                    <th class="px-4 py-3 font-medium">Description</th>
-                    <th class="px-4 py-3 font-medium">Category</th>
-                    <th class="px-4 py-3 font-medium">Date</th>
-                    <th class="px-4 py-3 font-medium text-right">Amount</th>
-                    <th class="px-4 py-3 font-medium"></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for purchase in objects %}
-                <tr class="border-b border-stone-100 hover:bg-stone-50">
-                    <td class="px-4 py-3">{{ purchase.description }}</td>
-                    <td class="px-4 py-3 text-stone-500">{{ purchase.category }}</td>
-                    <td class="px-4 py-3 text-stone-500">{{ purchase.date }}</td>
-                    <td class="px-4 py-3 text-right font-medium tabular-nums">${{ "%.2f"|format(purchase.amount) }}</td>
-                    <td class="px-4 py-3 text-right space-x-2">
-                        <a href="{{ url('budget:purchase-edit', pk=purchase.id) }}" class="text-stone-400 hover:text-stone-700">Edit</a>
-                        <a href="{{ url('budget:purchase-delete', pk=purchase.id) }}" class="text-red-400 hover:text-red-600">Delete</a>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        {# Mobile FAB #}
+        <button class="is-hidden-tablet"
+            hx-get="{{ url('budget:purchase-create') }}"
+            hx-target="#modal-content"
+            hx-swap="innerHTML"
+            style="position:fixed;bottom:4rem;right:1.5rem;z-index:100;width:3.5rem;height:3.5rem;border-radius:50%;background:#485fc7;color:#fff;border:none;font-size:1.75rem;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,0.25);cursor:pointer;">+</button>
+
+        {% if objects %}
+
+        {# Desktop table #}
+        <div class="is-hidden-mobile box p-0">
+            <table class="table is-fullwidth is-striped is-hoverable mb-0">
+                <thead>
+                    <tr>
+                        <th>Description</th>
+                        <th>Store</th>
+                        <th>Category</th>
+                        <th>Date</th>
+                        <th class="has-text-right">Amount</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for purchase in objects %}
+                    <tr>
+                        <td>{{ purchase.description }}</td>
+                        <td>{{ purchase.store }}</td>
+                        <td>{{ purchase.category }}</td>
+                        <td>{{ purchase.date }}</td>
+                        <td class="has-text-right">${{ "%.2f"|format(purchase.amount) }}</td>
+                        <td class="has-text-right">
+                            <button class="button is-small is-light mr-1"
+                                hx-get="{{ url('budget:purchase-edit', pk=purchase.id) }}"
+                                hx-target="#modal-content"
+                                hx-swap="innerHTML">Edit</button>
+                            <button class="button is-small is-danger is-light"
+                                hx-get="{{ url('budget:purchase-delete', pk=purchase.id) }}"
+                                hx-target="#modal-content"
+                                hx-swap="innerHTML">Delete</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {# Mobile cards #}
+        <div class="is-hidden-tablet">
+            {% for purchase in objects %}
+            <div class="box mb-3">
+                <div class="is-flex is-justify-content-space-between is-align-items-start">
+                    <div>
+                        <p class="has-text-weight-semibold">{{ purchase.description }}</p>
+                        <p class="is-size-7 has-text-grey">{% if purchase.store %}{{ purchase.store }} · {% endif %}{{ purchase.category }} · {{ purchase.date }}</p>
+                    </div>
+                    <p class="has-text-weight-bold ml-4">${{ "%.2f"|format(purchase.amount) }}</p>
+                </div>
+                <div class="buttons mt-3 mb-0">
+                    <button class="button is-small is-light"
+                        hx-get="{{ url('budget:purchase-edit', pk=purchase.id) }}"
+                        hx-target="#modal-content"
+                        hx-swap="innerHTML">Edit</button>
+                    <button class="button is-small is-danger is-light"
+                        hx-get="{{ url('budget:purchase-delete', pk=purchase.id) }}"
+                        hx-target="#modal-content"
+                        hx-swap="innerHTML">Delete</button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% else %}
+        <div class="box has-text-centered py-6">
+            <p class="has-text-grey mb-4">No purchases yet.</p>
+            <button class="button is-link"
+                hx-get="{{ url('budget:purchase-create') }}"
+                hx-target="#modal-content"
+                hx-swap="innerHTML">Add your first purchase</button>
+        </div>
+        {% endif %}
     </div>
-    {% else %}
-    <div class="bg-white rounded-xl border border-stone-200 p-12 text-center">
-        <p class="text-stone-400 mb-3">No purchases yet.</p>
-        <a href="{{ url('budget:purchase-create') }}" class="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700">Add your first purchase</a>
-    </div>
-    {% endif %}
-</div>
+</section>
 {% endblock %}
+
+<script>
+document.addEventListener('click', function(e) {
+    const dd = document.getElementById('csv-dropdown');
+    if (dd && !dd.contains(e.target)) dd.classList.remove('is-active');
+});
+</script>

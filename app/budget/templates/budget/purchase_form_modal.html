@@ -1,0 +1,52 @@
+<header class="modal-card-head">
+    <p class="modal-card-title">{{ html_title }}</p>
+    <button class="delete" aria-label="close" onclick="closeModal()"></button>
+</header>
+<section class="modal-card-body">
+    <form id="modal-form" method="post" hx-post="{{ request.path }}" hx-target="#modal-content" hx-swap="innerHTML">
+        <div class="field">
+            <label class="label" for="{{ form.description.html_id }}">Description</label>
+            <div class="control">
+                <input class="input" type="text" name="{{ form.description.html_name }}" id="{{ form.description.html_id }}" value="{{ form.description.value() or '' }}" {% if form.description.field.required %}required{% endif %}>
+            </div>
+            {% for error in form.description.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="field">
+            <label class="label" for="{{ form.amount.html_id }}">Amount</label>
+            <div class="control">
+                <input class="input" type="number" step="0.01" name="{{ form.amount.html_name }}" id="{{ form.amount.html_id }}" value="{{ form.amount.value() or '' }}" {% if form.amount.field.required %}required{% endif %}>
+            </div>
+            {% for error in form.amount.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="field">
+            <label class="label" for="{{ form.date.html_id }}">Date</label>
+            <div class="control">
+                <input class="input" type="date" name="{{ form.date.html_name }}" id="{{ form.date.html_id }}" value="{{ form.date.value() or '' }}" {% if form.date.field.required %}required{% endif %}>
+            </div>
+            {% for error in form.date.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="field">
+            <label class="label">Category</label>
+            {% include "budget/_category_combobox.html" %}
+            {% for error in form.category.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="field">
+            <label class="label">Tags</label>
+            {% include "budget/_tag_combobox.html" %}
+            {% for error in form.tags.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="field">
+            <label class="label" for="{{ form.store.html_id }}">Store</label>
+            <div class="control">
+                <input class="input" type="text" name="{{ form.store.html_name }}" id="{{ form.store.html_id }}" value="{{ form.store.value() or '' }}">
+            </div>
+            {% for error in form.store.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+        </div>
+    </form>
+</section>
+<footer class="modal-card-foot">
+    <div class="buttons">
+        <button type="submit" form="modal-form" class="button is-link">Save</button>
+        <button type="button" class="button" onclick="closeModal()">Cancel</button>
+    </div>
+</footer>

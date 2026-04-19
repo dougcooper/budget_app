@@ -1,0 +1,174 @@
+{#
+  Tag combobox widget.
+  Requires in context:
+    tags        — all Tag objects
+    form        — the form (for form.tags.value() and form.tags.html_name)
+    tag_quick_create_url — url('budget:tag-quick-create')
+  Usage: {% include "budget/_tag_combobox.html" %}
+#}
+{% set selected_ids = form.tags.value()|map('string')|list %}
+
+<div class="tag-combobox" style="position:relative;">
+    {# Hidden checkboxes — source of truth for form submission #}
+    <div id="tag-hidden-inputs" style="display:none;">
+        {% for tag in tags %}
+        <input type="checkbox" name="{{ form.tags.html_name }}" value="{{ tag.id }}"
+               {% if tag.id|string in selected_ids %}checked{% endif %}
+               data-tag-name="{{ tag.name }}">
+        {% endfor %}
+    </div>
+
+    {# Selected tag pills #}
+    <div id="tag-selected-pills" class="is-flex is-flex-wrap-wrap mb-1" style="gap:0.3rem;min-height:1.5rem;">
+        {% for tag in tags %}
+        {% if tag.id|string in selected_ids %}
+        <span class="tag is-link is-medium">
+            {{ tag.name }}
+            <button type="button" class="delete is-small" onclick="tagCombobox.remove(this, '{{ tag.id }}')"></button>
+        </span>
+        {% endif %}
+        {% endfor %}
+    </div>
+
+    {# Text input #}
+    <input type="text" class="input" id="tag-search-input" placeholder="Search or create tag…"
+           autocomplete="off"
+           oninput="tagCombobox.filter(this.value)"
+           onfocus="tagCombobox.open()"
+           onkeydown="tagCombobox.keydown(event, this.value)">
+
+    {# Dropdown #}
+    <div id="tag-dropdown" style="display:none;position:absolute;z-index:200;left:0;right:0;background:#fff;border:1px solid #dbdbdb;border-radius:4px;max-height:180px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,0.12);">
+        {% for tag in tags %}
+        <a class="tag-option" data-id="{{ tag.id }}" data-name="{{ tag.name }}"
+           style="display:block;padding:0.5rem 0.75rem;cursor:pointer;color:#363636;"
+           onmousedown="tagCombobox.select('{{ tag.id }}', '{{ tag.name }}')">{{ tag.name }}</a>
+        {% endfor %}
+        <div id="tag-create-hint" style="display:none;padding:0.5rem 0.75rem;color:#888;font-style:italic;font-size:0.875rem;"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+  // Namespace to avoid collisions if both modals exist
+  window.tagCombobox = {
+    open() {
+      document.getElementById('tag-dropdown').style.display = 'block';
+      this.filter(document.getElementById('tag-search-input').value);
+    },
+    close() {
+      document.getElementById('tag-dropdown').style.display = 'none';
+    },
+    filter(q) {
+      q = q.trim().toLowerCase();
+      const options = document.querySelectorAll('.tag-option');
+      const hiddenInputs = document.querySelectorAll('#tag-hidden-inputs input[type=checkbox]');
+      const selectedIds = new Set(
+        Array.from(hiddenInputs).filter(i => i.checked).map(i => i.value)
+      );
+      let anyVisible = false;
+      options.forEach(opt => {
+        const name = opt.dataset.name.toLowerCase();
+        const alreadySelected = selectedIds.has(opt.dataset.id);
+        const matches = name.includes(q);
+        const show = matches && !alreadySelected;
+        opt.style.display = show ? 'block' : 'none';
+        if (show) anyVisible = true;
+      });
+      const hint = document.getElementById('tag-create-hint');
+      // Show "create" hint if typed something and no exact match
+      const exactMatch = Array.from(options).some(o => o.dataset.name.toLowerCase() === q);
+      if (q && !exactMatch) {
+        hint.style.display = 'block';
+        hint.textContent = `Press Enter to create "${q.charAt(0).toUpperCase() + q.slice(1)}"`;
+      } else {
+        hint.style.display = 'none';
+      }
+      document.getElementById('tag-dropdown').style.display = (anyVisible || (q && !exactMatch)) ? 'block' : 'none';
+    },
+    select(id, name) {
+      // Check the hidden checkbox
+      const cb = document.querySelector(`#tag-hidden-inputs input[value="${id}"]`);
+      if (cb) cb.checked = true;
+      // Add pill
+      this._addPill(id, name);
+      // Clear input, re-filter
+      document.getElementById('tag-search-input').value = '';
+      this.close();
+    },
+    remove(btn, id) {
+      // Uncheck hidden checkbox
+      const cb = document.querySelector(`#tag-hidden-inputs input[value="${id}"]`);
+      if (cb) cb.checked = false;
+      // Remove pill
+      btn.closest('.tag').remove();
+    },
+    keydown(e, val) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const q = val.trim();
+        if (!q) return;
+        // Check for exact existing tag (case-insensitive)
+        const existing = Array.from(document.querySelectorAll('.tag-option'))
+          .find(o => o.dataset.name.toLowerCase() === q.toLowerCase());
+        if (existing) {
+          this.select(existing.dataset.id, existing.dataset.name);
+          return;
+        }
+        // Create new tag via API
+        const fd = new FormData();
+        fd.append('name', q);
+        fetch('{{ url("budget:tag-quick-create") }}', { method: 'POST', body: fd })
+          .then(r => r.text())
+          .then(html => {
+            // Parse new tag id from OOB response: look for value="NNN"
+            const match = html.match(/value="(\d+)"/);
+            const nameMatch = html.match(/checked[^>]*>\s*([^<]+)<\/label>/);
+            if (match) {
+              const newId = match[1];
+              const newName = q.charAt(0).toUpperCase() + q.slice(1);
+              // Add hidden checkbox
+              const hidden = document.getElementById('tag-hidden-inputs');
+              const newCb = document.createElement('input');
+              newCb.type = 'checkbox';
+              newCb.name = '{{ form.tags.html_name }}';
+              newCb.value = newId;
+              newCb.checked = true;
+              newCb.dataset.tagName = newName;
+              hidden.appendChild(newCb);
+              // Add to dropdown options
+              const dropdown = document.getElementById('tag-dropdown');
+              const hint = document.getElementById('tag-create-hint');
+              const opt = document.createElement('a');
+              opt.className = 'tag-option';
+              opt.dataset.id = newId;
+              opt.dataset.name = newName;
+              opt.style.cssText = 'display:none;padding:0.5rem 0.75rem;cursor:pointer;color:#363636;';
+              opt.setAttribute('onmousedown', `tagCombobox.select('${newId}', '${newName}')`);
+              opt.textContent = newName;
+              dropdown.insertBefore(opt, hint);
+              // Select it
+              this.select(newId, newName);
+            }
+          });
+      } else if (e.key === 'Escape') {
+        this.close();
+      }
+    },
+    _addPill(id, name) {
+      const pills = document.getElementById('tag-selected-pills');
+      const span = document.createElement('span');
+      span.className = 'tag is-link is-medium';
+      span.innerHTML = `${name}<button type="button" class="delete is-small" onmousedown="tagCombobox.remove(this, '${id}')"></button>`;
+      pills.appendChild(span);
+    }
+  };
+
+  // Close dropdown on outside click
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.tag-combobox')) {
+      tagCombobox.close();
+    }
+  });
+})();
+</script>

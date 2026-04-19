@@ -1,0 +1,128 @@
+{#
+  Category combobox widget — single select, with inline create.
+  Requires in context:
+    categories  — all Category objects
+    form        — the form (for form.category.value() and form.category.html_name/html_id)
+  Usage: {% include "budget/_category_combobox.html" %}
+#}
+{% set selected_id = form.category.value()|string %}
+{% set selected_name = "" %}
+{% for cat in categories %}{% if cat.id|string == selected_id %}{% set selected_name = cat.name %}{% endif %}{% endfor %}
+
+<div class="category-combobox" style="position:relative;">
+    {# Hidden input — submitted with form #}
+    <input type="hidden" name="{{ form.category.html_name }}" id="{{ form.category.html_id }}"
+           value="{{ selected_id if selected_id != 'None' else '' }}">
+
+    {# Selected pill (shown when a category is chosen) #}
+    <div id="category-selected-pill" class="mb-1" style="min-height:1.5rem;">
+        {% if selected_name %}
+        <span class="tag is-link is-medium">
+            {{ selected_name }}
+            <button type="button" class="delete is-small" onclick="catCombobox.clear()"></button>
+        </span>
+        {% endif %}
+    </div>
+
+    {# Text input #}
+    <input type="text" class="input" id="category-search-input" placeholder="Search or create category…"
+           autocomplete="off"
+           oninput="catCombobox.filter(this.value)"
+           onfocus="catCombobox.open()"
+           onkeydown="catCombobox.keydown(event, this.value)">
+
+    {# Dropdown #}
+    <div id="category-dropdown" style="display:none;position:absolute;z-index:200;left:0;right:0;background:#fff;border:1px solid #dbdbdb;border-radius:4px;max-height:180px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,0.12);">
+        {% for cat in categories %}
+        <a class="cat-option" data-id="{{ cat.id }}" data-name="{{ cat.name }}"
+           style="display:block;padding:0.5rem 0.75rem;cursor:pointer;color:#363636;"
+           onmousedown="catCombobox.select('{{ cat.id }}', '{{ cat.name }}')">{{ cat.name }}</a>
+        {% endfor %}
+        <div id="category-create-hint" style="display:none;padding:0.5rem 0.75rem;color:#888;font-style:italic;font-size:0.875rem;"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+  window.catCombobox = {
+    open() {
+      document.getElementById('category-dropdown').style.display = 'block';
+      this.filter(document.getElementById('category-search-input').value);
+    },
+    close() {
+      document.getElementById('category-dropdown').style.display = 'none';
+    },
+    filter(q) {
+      q = q.trim().toLowerCase();
+      const options = document.querySelectorAll('.cat-option');
+      let anyVisible = false;
+      options.forEach(opt => {
+        const show = opt.dataset.name.toLowerCase().includes(q);
+        opt.style.display = show ? 'block' : 'none';
+        if (show) anyVisible = true;
+      });
+      const hint = document.getElementById('category-create-hint');
+      const exactMatch = Array.from(options).some(o => o.dataset.name.toLowerCase() === q);
+      if (q && !exactMatch) {
+        hint.style.display = 'block';
+        hint.textContent = `Press Enter to create "${q.charAt(0).toUpperCase() + q.slice(1)}"`;
+      } else {
+        hint.style.display = 'none';
+      }
+      document.getElementById('category-dropdown').style.display = (anyVisible || (q && !exactMatch)) ? 'block' : 'none';
+    },
+    select(id, name) {
+      document.getElementById('{{ form.category.html_id }}').value = id;
+      document.getElementById('category-search-input').value = '';
+      document.getElementById('category-selected-pill').innerHTML =
+        `<span class="tag is-link is-medium">${name}<button type="button" class="delete is-small" onmousedown="catCombobox.clear()"></button></span>`;
+      this.close();
+    },
+    clear() {
+      document.getElementById('{{ form.category.html_id }}').value = '';
+      document.getElementById('category-selected-pill').innerHTML = '';
+      document.getElementById('category-search-input').value = '';
+    },
+    keydown(e, val) {
+      if (e.key === 'Escape') { this.close(); return; }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const q = val.trim();
+        if (!q) return;
+        // Exact existing match
+        const existing = Array.from(document.querySelectorAll('.cat-option'))
+          .find(o => o.dataset.name.toLowerCase() === q.toLowerCase());
+        if (existing) { this.select(existing.dataset.id, existing.dataset.name); return; }
+        // First visible match
+        const first = document.querySelector('.cat-option[style*="block"]');
+        if (first) { this.select(first.dataset.id, first.dataset.name); return; }
+        // Create new
+        const fd = new FormData();
+        fd.append('name', q);
+        fetch('{{ url("budget:category-quick-create") }}', { method: 'POST', body: fd })
+          .then(r => r.json())
+          .then(data => {
+            const newName = data.name;
+            const newId = String(data.id);
+            // Add to dropdown
+            const dropdown = document.getElementById('category-dropdown');
+            const hint = document.getElementById('category-create-hint');
+            const opt = document.createElement('a');
+            opt.className = 'cat-option';
+            opt.dataset.id = newId;
+            opt.dataset.name = newName;
+            opt.style.cssText = 'display:none;padding:0.5rem 0.75rem;cursor:pointer;color:#363636;';
+            opt.setAttribute('onmousedown', `catCombobox.select('${newId}', '${newName}')`);
+            opt.textContent = newName;
+            dropdown.insertBefore(opt, hint);
+            this.select(newId, newName);
+          });
+      }
+    }
+  };
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.category-combobox')) catCombobox.close();
+  });
+})();
+</script>

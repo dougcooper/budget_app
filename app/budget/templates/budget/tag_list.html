@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <h1 class="title mb-5">Tags</h1>
+
+        {% if objects %}
+        <div class="box p-0">
+            <table class="table is-fullwidth is-striped is-hoverable mb-0">
+                <tbody>
+                    {% for tag in objects %}
+                    <tr>
+                        <td><a href="{{ url('budget:tag-detail', pk=tag.id) }}" class="has-text-weight-semibold">{{ tag.name }}</a></td>
+                        <td class="has-text-right" style="white-space:nowrap;">
+                            <button class="button is-small is-light mr-1"
+                                    hx-get="{{ url('budget:tag-edit', pk=tag.id) }}"
+                                    hx-target="#modal-content"
+                                    hx-swap="innerHTML">Edit</button>
+                            <button class="button is-small is-danger is-light"
+                                    hx-get="{{ url('budget:tag-delete', pk=tag.id) }}"
+                                    hx-target="#modal-content"
+                                    hx-swap="innerHTML">Delete</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="box">
+            <p class="has-text-grey">No tags yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+{# FAB #}
+<button class="is-hidden-tablet"
+        hx-get="{{ url('budget:tag-create') }}"
+        hx-target="#modal-content"
+        hx-swap="innerHTML"
+        style="position:fixed;bottom:4rem;right:1.5rem;z-index:100;width:3.5rem;height:3.5rem;border-radius:50%;background:#485fc7;color:#fff;border:none;font-size:1.75rem;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,0.25);cursor:pointer;">+</button>
+<button class="is-hidden-mobile"
+        hx-get="{{ url('budget:tag-create') }}"
+        hx-target="#modal-content"
+        hx-swap="innerHTML"
+        style="position:fixed;bottom:2rem;right:2rem;z-index:100;width:3.5rem;height:3.5rem;border-radius:50%;background:#485fc7;color:#fff;border:none;font-size:1.75rem;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,0.25);cursor:pointer;">+</button>
+{% endblock %}

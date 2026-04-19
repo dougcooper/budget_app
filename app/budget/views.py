@@ -1,19 +1,40 @@
 from __future__ import annotations
 
+import csv
 import datetime
+import io
 import json
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any, cast
 
 from plain.auth.views import AuthView
-from plain.postgres.forms import ModelForm
+from plain.http import RedirectResponse, Request, Response
+from plain.postgres.forms import ModelForm, ModelMultipleChoiceField
 from plain.views import CreateView, DeleteView, ListView, TemplateView, UpdateView
 
-from .models import Purchase, RecurringExpense, RecurringIncome
+from .models import (
+    Category,
+    Purchase,
+    RecurringExpense,
+    RecurringIncome,
+    Tag,
+)
 
 PURCHASES_URL = "/budget/purchases/"
 RECURRING_EXPENSES_URL = "/budget/recurring-expenses/"
 RECURRING_INCOME_URL = "/budget/recurring-income/"
+CATEGORIES_URL = "/budget/categories/"
+TAGS_URL = "/budget/tags/"
+
+
+def _is_htmx(request: Request) -> bool:
+    return request.headers.get("HX-Request") == "true"
+
+
+def _htmx_redirect(url: str) -> Response:
+    response = Response("")
+    response.headers["HX-Redirect"] = url
+    return response
 
 
 class BudgetBaseView(AuthView, TemplateView):
@@ -22,6 +43,24 @@ class BudgetBaseView(AuthView, TemplateView):
     def get_template_context(self) -> dict[str, Any]:
         context = super().get_template_context()
         context["html_title"] = getattr(self, "html_title", "Budget")
+        return context
+
+
+class CategoryContextMixin:
+    """Add all categories to template context for FK select fields."""
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()  # type: ignore[misc]
+        context["categories"] = Category.query.all()
+        return context
+
+
+class TagContextMixin:
+    """Add all tags to template context for M2M select fields."""
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()  # type: ignore[misc]
+        context["tags"] = Tag.query.all()
         return context
 
 
@@ -75,11 +114,38 @@ class DashboardView(BudgetBaseView):
             "Dec",
         ]
 
+        monthly_budget = total_monthly_income - total_monthly_expenses
+        monthly_cash_remaining = [
+            max(Decimal("0"), monthly_budget - monthly_spending[i]) for i in range(12)
+        ]
+
+        # Per-category totals: purchase spending (current year) + recurring expense monthly amounts
+        categories = Category.query.all()
+        category_map = {c.id: c.name for c in categories}  # type: ignore[unresolved-attribute]
+        category_totals: dict[str, Decimal] = {c.name: Decimal("0") for c in categories}  # type: ignore[unresolved-attribute]
+
+        for p in purchases:
+            cat_name = category_map.get(p.category_id, "Unknown")  # type: ignore[unresolved-attribute]
+            if cat_name not in category_totals:
+                category_totals[cat_name] = Decimal("0")
+            category_totals[cat_name] += p.amount  # type: ignore[unresolved-attribute]
+
+        for e in RecurringExpense.query.all():
+            cat_name = category_map.get(e.category_id, "Unknown")  # type: ignore[unresolved-attribute]
+            if cat_name not in category_totals:
+                category_totals[cat_name] = Decimal("0")
+            category_totals[cat_name] += e.monthly_amount  # type: ignore[unresolved-attribute]
+
+        # Remove zero-value categories for cleaner chart
+        category_totals = {k: v for k, v in category_totals.items() if v > 0}
+
         context.update(
             {
                 "months_json": json.dumps(months),
                 "spending_json": json.dumps([float(v) for v in monthly_spending]),
-                "income_line_json": json.dumps([float(total_monthly_income)] * 12),
+                "cash_remaining_json": json.dumps(
+                    [float(v) for v in monthly_cash_remaining]
+                ),
                 "total_monthly_income": total_monthly_income,
                 "total_monthly_expenses": total_monthly_expenses,
                 "this_month_spending": this_month_spending,
@@ -90,6 +156,10 @@ class DashboardView(BudgetBaseView):
                 ],
                 "recurring_expenses": RecurringExpense.query.all(),
                 "recurring_income": RecurringIncome.query.all(),
+                "category_labels_json": json.dumps(list(category_totals.keys())),
+                "category_amounts_json": json.dumps(
+                    [float(v) for v in category_totals.values()]
+                ),
             }
         )
         return context
@@ -99,9 +169,11 @@ class DashboardView(BudgetBaseView):
 
 
 class PurchaseForm(ModelForm):
+    tags = ModelMultipleChoiceField(queryset=Tag.query.all(), required=False)
+
     class Meta:
         model = Purchase
-        fields = ["description", "amount", "date", "category"]
+        fields = ["description", "amount", "date", "category", "store"]
 
 
 class PurchaseListView(BudgetBaseView, ListView):
@@ -112,15 +184,40 @@ class PurchaseListView(BudgetBaseView, ListView):
         return Purchase.query.order_by("-date", "-created_at")
 
 
-class PurchaseCreateView(BudgetBaseView, CreateView):
+class PurchaseCreateView(
+    TagContextMixin, CategoryContextMixin, BudgetBaseView, CreateView
+):
     template_name = "budget/purchase_form.html"
+    modal_template_name = "budget/purchase_form_modal.html"
     html_title = "Add Purchase"
     form_class = PurchaseForm
     success_url = PURCHASES_URL
 
+    def form_valid(self, form: Any) -> Any:
+        response = super().form_valid(form)
+        self.object.tags.set(form.cleaned_data.get("tags", []))  # type: ignore[union-attr]
+        return response
 
-class PurchaseUpdateView(BudgetBaseView, UpdateView):
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(PURCHASES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class PurchaseUpdateView(
+    TagContextMixin, CategoryContextMixin, BudgetBaseView, UpdateView
+):
     template_name = "budget/purchase_form.html"
+    modal_template_name = "budget/purchase_form_modal.html"
     html_title = "Edit Purchase"
     form_class = PurchaseForm
     success_url = PURCHASES_URL
@@ -128,23 +225,148 @@ class PurchaseUpdateView(BudgetBaseView, UpdateView):
     def get_object(self) -> Purchase:
         return cast(Purchase, Purchase.query.get(id=self.url_kwargs["pk"]))
 
+    def get_form_kwargs(self) -> dict[str, Any]:
+        kwargs = super().get_form_kwargs()
+        obj = self.get_object()
+        kwargs.setdefault("initial", {})["tags"] = [
+            t.id for t in obj.tags.get_queryset()
+        ]  # type: ignore[union-attr]
+        return kwargs
+
+    def form_valid(self, form: Any) -> Any:
+        response = super().form_valid(form)
+        self.object.tags.set(form.cleaned_data.get("tags", []))  # type: ignore[union-attr]
+        return response
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(PURCHASES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
 
 class PurchaseDeleteView(BudgetBaseView, DeleteView):
     template_name = "budget/purchase_confirm_delete.html"
+    modal_template_name = "budget/purchase_confirm_delete_modal.html"
     html_title = "Delete Purchase"
     success_url = PURCHASES_URL
 
     def get_object(self) -> Purchase:
         return cast(Purchase, Purchase.query.get(id=self.url_kwargs["pk"]))
 
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(PURCHASES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class PurchaseExportView(BudgetBaseView):
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        purchases = Purchase.query.order_by("-date", "-created_at")
+        # Build category id→name map
+        cat_map = {c.id: c.name for c in Category.query.all()}  # type: ignore[unresolved-attribute]
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["description", "amount", "date", "category", "store"])
+        for p in purchases:
+            writer.writerow(
+                [
+                    p.description,  # type: ignore[unresolved-attribute]
+                    p.amount,  # type: ignore[unresolved-attribute]
+                    p.date,  # type: ignore[unresolved-attribute]
+                    cat_map.get(p.category_id, ""),  # type: ignore[unresolved-attribute]
+                    p.store,  # type: ignore[unresolved-attribute]
+                ]
+            )
+        response = Response(
+            buf.getvalue(),
+            content_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="purchases.csv"'},
+        )
+        return response
+
+
+class PurchaseImportView(BudgetBaseView):
+    template_name = "budget/purchase_import.html"
+    html_title = "Import Purchases"
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context.update(getattr(self, "_extra_context", {}))
+        return context
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        self._extra_context = {"errors": [], "created": 0, "error": None}
+        return Response(self.render_template())
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        file = self.request.files.get("csv_file")
+        if not file:
+            self._extra_context = {"error": "No file uploaded."}
+            return Response(self.render_template())
+
+        errors = []
+        created = 0
+        text = file.read().decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(text))
+
+        # Build name→id map for categories
+        cat_name_map = {c.name.lower(): c.id for c in Category.query.all()}  # type: ignore[unresolved-attribute]
+
+        for i, row in enumerate(reader, start=2):
+            try:
+                description = row.get("description", "").strip()
+                amount = Decimal(row.get("amount", "").strip())
+                date = datetime.date.fromisoformat(row.get("date", "").strip())
+                category_name = row.get("category", "").strip()
+                store = row.get("store", "").strip()
+                if not description:
+                    raise ValueError("description required")
+                category_id = cat_name_map.get(category_name.lower())
+                if category_id is None:
+                    raise ValueError(f"unknown category '{category_name}'")
+                Purchase.query.create(
+                    description=description,
+                    amount=amount,
+                    date=date,
+                    category_id=category_id,
+                    store=store,
+                )
+                created += 1
+            except (InvalidOperation, ValueError, KeyError) as e:
+                errors.append(f"Row {i}: {e}")
+
+        if errors:
+            self._extra_context = {"errors": errors, "created": created}
+            return Response(self.render_template())
+        return RedirectResponse(PURCHASES_URL)
+
 
 # --- Recurring Expenses ---
 
 
 class RecurringExpenseForm(ModelForm):
+    tags = ModelMultipleChoiceField(queryset=Tag.query.all(), required=False)
+
     class Meta:
         model = RecurringExpense
-        fields = ["name", "amount", "frequency"]
+        fields = ["name", "amount", "frequency", "category"]
 
 
 class RecurringExpenseListView(BudgetBaseView, ListView):
@@ -155,15 +377,40 @@ class RecurringExpenseListView(BudgetBaseView, ListView):
         return RecurringExpense.query.all()
 
 
-class RecurringExpenseCreateView(BudgetBaseView, CreateView):
+class RecurringExpenseCreateView(
+    TagContextMixin, CategoryContextMixin, BudgetBaseView, CreateView
+):
     template_name = "budget/recurring_expense_form.html"
+    modal_template_name = "budget/recurring_expense_form_modal.html"
     html_title = "Add Recurring Expense"
     form_class = RecurringExpenseForm
     success_url = RECURRING_EXPENSES_URL
 
+    def form_valid(self, form: Any) -> Any:
+        response = super().form_valid(form)
+        self.object.tags.set(form.cleaned_data.get("tags", []))  # type: ignore[union-attr]
+        return response
 
-class RecurringExpenseUpdateView(BudgetBaseView, UpdateView):
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(RECURRING_EXPENSES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class RecurringExpenseUpdateView(
+    TagContextMixin, CategoryContextMixin, BudgetBaseView, UpdateView
+):
     template_name = "budget/recurring_expense_form.html"
+    modal_template_name = "budget/recurring_expense_form_modal.html"
     html_title = "Edit Recurring Expense"
     form_class = RecurringExpenseForm
     success_url = RECURRING_EXPENSES_URL
@@ -173,9 +420,37 @@ class RecurringExpenseUpdateView(BudgetBaseView, UpdateView):
             RecurringExpense, RecurringExpense.query.get(id=self.url_kwargs["pk"])
         )
 
+    def get_form_kwargs(self) -> dict[str, Any]:
+        kwargs = super().get_form_kwargs()
+        obj = self.get_object()
+        kwargs.setdefault("initial", {})["tags"] = [
+            t.id for t in obj.tags.get_queryset()
+        ]  # type: ignore[union-attr]
+        return kwargs
+
+    def form_valid(self, form: Any) -> Any:
+        response = super().form_valid(form)
+        self.object.tags.set(form.cleaned_data.get("tags", []))  # type: ignore[union-attr]
+        return response
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(RECURRING_EXPENSES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
 
 class RecurringExpenseDeleteView(BudgetBaseView, DeleteView):
     template_name = "budget/recurring_expense_confirm_delete.html"
+    modal_template_name = "budget/recurring_expense_confirm_delete_modal.html"
     html_title = "Delete Recurring Expense"
     success_url = RECURRING_EXPENSES_URL
 
@@ -183,6 +458,19 @@ class RecurringExpenseDeleteView(BudgetBaseView, DeleteView):
         return cast(
             RecurringExpense, RecurringExpense.query.get(id=self.url_kwargs["pk"])
         )
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(RECURRING_EXPENSES_URL)
+            return response
+        return super().post(*args, **kwargs)
 
 
 # --- Recurring Income ---
@@ -204,13 +492,29 @@ class RecurringIncomeListView(BudgetBaseView, ListView):
 
 class RecurringIncomeCreateView(BudgetBaseView, CreateView):
     template_name = "budget/recurring_income_form.html"
+    modal_template_name = "budget/recurring_income_form_modal.html"
     html_title = "Add Recurring Income"
     form_class = RecurringIncomeForm
     success_url = RECURRING_INCOME_URL
 
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(RECURRING_INCOME_URL)
+            return response
+        return super().post(*args, **kwargs)
+
 
 class RecurringIncomeUpdateView(BudgetBaseView, UpdateView):
     template_name = "budget/recurring_income_form.html"
+    modal_template_name = "budget/recurring_income_form_modal.html"
     html_title = "Edit Recurring Income"
     form_class = RecurringIncomeForm
     success_url = RECURRING_INCOME_URL
@@ -220,9 +524,24 @@ class RecurringIncomeUpdateView(BudgetBaseView, UpdateView):
             RecurringIncome, RecurringIncome.query.get(id=self.url_kwargs["pk"])
         )
 
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(RECURRING_INCOME_URL)
+            return response
+        return super().post(*args, **kwargs)
+
 
 class RecurringIncomeDeleteView(BudgetBaseView, DeleteView):
     template_name = "budget/recurring_income_confirm_delete.html"
+    modal_template_name = "budget/recurring_income_confirm_delete_modal.html"
     html_title = "Delete Recurring Income"
     success_url = RECURRING_INCOME_URL
 
@@ -230,3 +549,298 @@ class RecurringIncomeDeleteView(BudgetBaseView, DeleteView):
         return cast(
             RecurringIncome, RecurringIncome.query.get(id=self.url_kwargs["pk"])
         )
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(RECURRING_INCOME_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+# --- Categories ---
+
+
+class CategoryForm(ModelForm):
+    class Meta:
+        model = Category
+        fields = ["name"]
+
+
+class CategoryListView(BudgetBaseView, ListView):
+    template_name = "budget/category_list.html"
+    html_title = "Categories"
+
+    def get_objects(self) -> Any:
+        return Category.query.all()
+
+
+class CategoryDetailView(BudgetBaseView):
+    template_name = "budget/category_detail.html"
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        category = cast(Category, Category.query.get(id=self.url_kwargs["pk"]))
+        purchases = Purchase.query.filter(category=category).order_by(
+            "-date", "-created_at"
+        )
+        expenses = RecurringExpense.query.filter(category=category)
+        purchase_total = sum(p.amount for p in purchases)  # type: ignore[unresolved-attribute]
+        context["category"] = category
+        context["purchases"] = purchases
+        context["expenses"] = expenses
+        context["purchase_total"] = purchase_total
+        context["html_title"] = f"Category: {category.name}"
+        return context
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        return Response(self.render_template())
+
+
+class CategoryCreateView(BudgetBaseView, CreateView):
+    template_name = "budget/category_form.html"
+    modal_template_name = "budget/category_form_modal.html"
+    html_title = "Add Category"
+    form_class = CategoryForm
+    success_url = CATEGORIES_URL
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(CATEGORIES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class CategoryUpdateView(BudgetBaseView, UpdateView):
+    template_name = "budget/category_form.html"
+    modal_template_name = "budget/category_form_modal.html"
+    html_title = "Edit Category"
+    form_class = CategoryForm
+    success_url = CATEGORIES_URL
+
+    def get_object(self) -> Category:
+        return cast(Category, Category.query.get(id=self.url_kwargs["pk"]))
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(CATEGORIES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class CategoryDeleteView(BudgetBaseView, DeleteView):
+    template_name = "budget/category_confirm_delete.html"
+    modal_template_name = "budget/category_confirm_delete_modal.html"
+    html_title = "Delete Category"
+    success_url = CATEGORIES_URL
+
+    def get_object(self) -> Category:
+        return cast(Category, Category.query.get(id=self.url_kwargs["pk"]))
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(CATEGORIES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class CategoryQuickCreateView(BudgetBaseView):
+    """Inline category creation for use inside purchase/expense modals."""
+
+    template_name = "budget/category_quick_create.html"
+    html_title = "Add Category"
+    login_required = True
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context["form"] = CategoryForm(request=self.request)
+        return context
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        return Response(self.render_template())
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        form = CategoryForm(request=self.request)
+        if form.is_valid():
+            category = form.save()
+            import json as _json
+
+            return Response(
+                _json.dumps({"id": category.id, "name": category.name}),
+                content_type="application/json",
+            )
+        context = self.get_template_context()
+        context["form"] = form
+        return Response(self.render_template())
+
+
+# --- Tags ---
+
+
+class TagForm(ModelForm):
+    class Meta:
+        model = Tag
+        fields = ["name"]
+
+
+class TagListView(BudgetBaseView, ListView):
+    template_name = "budget/tag_list.html"
+    html_title = "Tags"
+
+    def get_objects(self) -> Any:
+        return Tag.query.all()
+
+
+class TagDetailView(BudgetBaseView):
+    template_name = "budget/tag_detail.html"
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        tag = cast(Tag, Tag.query.get(id=self.url_kwargs["pk"]))
+        purchases = Purchase.query.filter(purchasetag__tag=tag)  # type: ignore[unresolved-attribute]
+        expenses = RecurringExpense.query.filter(recurringexpensetag__tag=tag)  # type: ignore[unresolved-attribute]
+        purchase_total = sum(p.amount for p in purchases)  # type: ignore[unresolved-attribute]
+        context["tag"] = tag
+        context["purchases"] = purchases
+        context["expenses"] = expenses
+        context["purchase_total"] = purchase_total
+        context["html_title"] = f"Tag: {tag.name}"
+        return context
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        return Response(self.render_template())
+
+
+class TagCreateView(BudgetBaseView, CreateView):
+    template_name = "budget/tag_form.html"
+    modal_template_name = "budget/tag_form_modal.html"
+    html_title = "Add Tag"
+    form_class = TagForm
+    success_url = TAGS_URL
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(TAGS_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class TagUpdateView(BudgetBaseView, UpdateView):
+    template_name = "budget/tag_form.html"
+    modal_template_name = "budget/tag_form_modal.html"
+    html_title = "Edit Tag"
+    form_class = TagForm
+    success_url = TAGS_URL
+
+    def get_object(self) -> Tag:
+        return cast(Tag, Tag.query.get(id=self.url_kwargs["pk"]))
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(TAGS_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class TagDeleteView(BudgetBaseView, DeleteView):
+    template_name = "budget/tag_confirm_delete.html"
+    modal_template_name = "budget/tag_confirm_delete_modal.html"
+    html_title = "Delete Tag"
+    success_url = TAGS_URL
+
+    def get_object(self) -> Tag:
+        return cast(Tag, Tag.query.get(id=self.url_kwargs["pk"]))
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(TAGS_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class TagQuickCreateView(BudgetBaseView):
+    """Inline tag creation for use inside purchase/expense modals."""
+
+    template_name = "budget/tag_quick_create.html"
+    html_title = "Add Tag"
+    login_required = True
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context["form"] = TagForm(request=self.request)
+        return context
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        return Response(self.render_template())
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        form = TagForm(request=self.request)
+        if form.is_valid():
+            tag = form.save()
+            # Append new pill to #tag-checkboxes and mark it selected
+            new_pill = (
+                f'<label class="tag is-medium" '
+                f'style="cursor:pointer;user-select:none;background:#485fc7;color:#fff;" '
+                f"onclick=\"var cb=this.querySelector('input');cb.checked=!cb.checked;"
+                f"this.style.background=cb.checked?'#485fc7':'#f0f0f0';"
+                f"this.style.color=cb.checked?'#fff':'#363636';\">"
+                f'<input type="checkbox" name="tags" value="{tag.id}" checked style="display:none;"> {tag.name}'
+                f"</label>"
+            )
+            oob = f'<span hx-swap-oob="beforeend:#tag-checkboxes">{new_pill}</span>'
+            return Response(oob)
+        context = self.get_template_context()
+        context["form"] = form
+        return Response(self.render_template())
