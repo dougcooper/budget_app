@@ -36,7 +36,7 @@
                 <tbody>
                     {% for expense in objects %}
                     <tr>
-                        <td>{{ expense.name }}</td>
+                        <td><a href="{{ url('budget:recurring-expense-detail', pk=expense.id) }}">{{ expense.name }}</a></td>
                         <td class="is-capitalized">{{ expense.frequency }}</td>
                         <td class="has-text-grey is-size-7">
                             {% if expense.due_day and expense.due_month %}
@@ -71,7 +71,7 @@
             <div class="box mb-3">
                 <div class="is-flex is-justify-content-space-between is-align-items-start">
                     <div>
-                        <p class="has-text-weight-semibold">{{ expense.name }}</p>
+                        <p class="has-text-weight-semibold"><a href="{{ url('budget:recurring-expense-detail', pk=expense.id) }}">{{ expense.name }}</a></p>
                         <p class="is-size-7 has-text-grey is-capitalized">{{ expense.frequency }}{% if expense.due_day and expense.due_month %} · due {{ expense.due_month }}/{{ expense.due_day }}{% elif expense.due_day %} · due day {{ expense.due_day }}{% endif %}</p>
                     </div>
                     <div class="has-text-right ml-4">

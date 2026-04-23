@@ -17,6 +17,7 @@ from .models import (
     Category,
     Purchase,
     RecurringExpense,
+    RecurringExpenseAmountHistory,
     RecurringIncome,
     Tag,
 )
@@ -440,8 +441,31 @@ class RecurringExpenseUpdateView(
         return kwargs
 
     def form_valid(self, form: Any) -> Any:
+        old_amount = self.get_object().amount
         response = super().form_valid(form)
         self.object.tags.set(form.cleaned_data.get("tags", []))  # type: ignore[union-attr]
+        new_amount = form.cleaned_data.get("amount")
+        if new_amount is not None and new_amount != old_amount:
+            log_history = self.request.form_data.get("log_amount_history") == "1"
+            effective_from_str = self.request.form_data.get(
+                "history_effective_from", ""
+            )
+            note = self.request.form_data.get("history_note", "")
+            if log_history:
+                try:
+                    effective_from = (
+                        datetime.date.fromisoformat(effective_from_str)
+                        if effective_from_str
+                        else datetime.date.today()
+                    )
+                except ValueError:
+                    effective_from = datetime.date.today()
+                RecurringExpenseAmountHistory.query.create(
+                    expense=self.object,
+                    amount=new_amount,
+                    effective_from=effective_from,
+                    note=note,
+                )
         return response
 
     def get(self, *args: Any, **kwargs: Any) -> Response:
@@ -482,6 +506,220 @@ class RecurringExpenseDeleteView(BudgetBaseView, DeleteView):
                 return _htmx_redirect(RECURRING_EXPENSES_URL)
             return response
         return super().post(*args, **kwargs)
+
+
+# --- Recurring Expense Detail + Amount History ---
+
+
+class RecurringExpenseDetailView(BudgetBaseView, TemplateView):
+    template_name = "budget/recurring_expense_detail.html"
+    html_title = "Recurring Expense"
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        expense = cast(
+            RecurringExpense, RecurringExpense.query.get(id=self.url_kwargs["pk"])
+        )
+        history = list(RecurringExpenseAmountHistory.query.filter(expense=expense))
+        chart_data: list[dict[str, Any]] = []
+        if len(history) >= 2:
+            chart_data = [
+                {"x": str(h.effective_from), "y": float(h.amount)}
+                for h in reversed(history)
+            ]
+        context["expense"] = expense
+        context["history"] = history
+        context["chart_data"] = json.dumps(chart_data)
+        return context
+
+
+class RecurringExpenseHistoryForm(ModelForm):
+    class Meta:
+        model = RecurringExpenseAmountHistory
+        fields = ["amount", "effective_from", "note"]
+
+
+class RecurringExpenseHistoryCreateView(BudgetBaseView, TemplateView):
+    template_name = "budget/recurring_expense_history_form.html"
+    html_title = "Log Amount Change"
+
+    def get_expense(self) -> RecurringExpense:
+        return cast(
+            RecurringExpense, RecurringExpense.query.get(id=self.url_kwargs["pk"])
+        )
+
+    def get_template_names(self) -> list[str]:
+        if _is_htmx(self.request):
+            return ["budget/recurring_expense_history_form_modal.html"]
+        return [self.template_name]
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context["expense"] = self.get_expense()
+        context["form"] = getattr(
+            self,
+            "_form",
+            RecurringExpenseHistoryForm(
+                request=self.request,
+                initial={"effective_from": datetime.date.today()},
+            ),
+        )
+        return context
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        expense = self.get_expense()
+        form = RecurringExpenseHistoryForm(request=self.request)
+        if form.is_valid():
+            history = form.save(commit=False)
+            history.expense = expense
+            history.save()
+            expense.amount = history.amount
+            expense.save()
+            detail_url = f"/budget/recurring-expenses/{expense.id}/"
+            if _is_htmx(self.request):
+                return _htmx_redirect(detail_url)
+            return RedirectResponse(detail_url)
+        self._form = form  # type: ignore[attr-defined]
+        return Response(self.render_template())
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        return Response(self.render_template())
+
+
+class RecurringExpenseHistoryUpdateView(BudgetBaseView, TemplateView):
+    template_name = "budget/recurring_expense_history_form.html"
+    html_title = "Edit Amount History Entry"
+
+    def get_expense(self) -> RecurringExpense:
+        return cast(
+            RecurringExpense, RecurringExpense.query.get(id=self.url_kwargs["pk"])
+        )
+
+    def get_history(self) -> RecurringExpenseAmountHistory:
+        return cast(
+            RecurringExpenseAmountHistory,
+            RecurringExpenseAmountHistory.query.get(id=self.url_kwargs["history_pk"]),
+        )
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context["expense"] = self.get_expense()
+        history_entry = self.get_history()
+        context["history_entry"] = history_entry
+        context["form"] = getattr(
+            self,
+            "_form",
+            RecurringExpenseHistoryForm(request=self.request, instance=history_entry),
+        )
+        return context
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        expense = self.get_expense()
+        history_entry = self.get_history()
+        form = RecurringExpenseHistoryForm(request=self.request, instance=history_entry)
+        if form.is_valid():
+            form.save()
+            detail_url = f"/budget/recurring-expenses/{expense.id}/"
+            if _is_htmx(self.request):
+                return _htmx_redirect(detail_url)
+            return RedirectResponse(detail_url)
+        self._form = form  # type: ignore[attr-defined]
+        return Response(self.render_template())
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        return Response(self.render_template())
+
+
+class RecurringExpenseHistoryDeleteView(BudgetBaseView, TemplateView):
+    template_name = "budget/recurring_expense_history_confirm_delete.html"
+    html_title = "Delete Amount History Entry"
+
+    def get_expense(self) -> RecurringExpense:
+        return cast(
+            RecurringExpense, RecurringExpense.query.get(id=self.url_kwargs["pk"])
+        )
+
+    def get_history(self) -> RecurringExpenseAmountHistory:
+        return cast(
+            RecurringExpenseAmountHistory,
+            RecurringExpenseAmountHistory.query.get(id=self.url_kwargs["history_pk"]),
+        )
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context["expense"] = self.get_expense()
+        context["history_entry"] = self.get_history()
+        return context
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        expense = self.get_expense()
+        self.get_history().delete()
+        detail_url = f"/budget/recurring-expenses/{expense.id}/"
+        if _is_htmx(self.request):
+            return _htmx_redirect(detail_url)
+        return RedirectResponse(detail_url)
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        return Response(self.render_template())
+
+
+class RecurringExpenseHistoryImportView(BudgetBaseView, TemplateView):
+    template_name = "budget/recurring_expense_history_import.html"
+    html_title = "Import Amount History"
+
+    def get_expense(self) -> RecurringExpense:
+        return cast(
+            RecurringExpense, RecurringExpense.query.get(id=self.url_kwargs["pk"])
+        )
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context["expense"] = self.get_expense()
+        context.update(getattr(self, "_extra_context", {}))
+        return context
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        self._extra_context = {"errors": [], "created": 0, "error": None}  # type: ignore[attr-defined]
+        return Response(self.render_template())
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        expense = self.get_expense()
+        file = self.request.files.get("csv_file")
+        if not file:
+            self._extra_context = {
+                "error": "No file uploaded.",
+                "errors": [],
+                "created": 0,
+            }  # type: ignore[attr-defined]
+            return Response(self.render_template())
+
+        errors: list[str] = []
+        created = 0
+        text = file.read().decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(text))
+
+        for i, row in enumerate(reader, start=2):
+            try:
+                amount = Decimal(row.get("amount", "").strip())
+                effective_from = datetime.date.fromisoformat(
+                    row.get("effective_from", "").strip()
+                )
+                note = row.get("note", "").strip()
+                RecurringExpenseAmountHistory.query.create(
+                    expense=expense,
+                    amount=amount,
+                    effective_from=effective_from,
+                    note=note,
+                )
+                created += 1
+            except (InvalidOperation, ValueError, KeyError) as e:
+                errors.append(f"Row {i}: {e}")
+
+        detail_url = f"/budget/recurring-expenses/{expense.id}/"
+        if errors:
+            self._extra_context = {"errors": errors, "created": created}  # type: ignore[attr-defined]
+            return Response(self.render_template())
+        return RedirectResponse(detail_url)
 
 
 # --- Recurring Income ---

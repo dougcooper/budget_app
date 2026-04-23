@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <div class="columns is-centered">
+            <div class="column is-6">
+                <p class="mb-2"><a href="{{ url('budget:recurring-expense-detail', pk=expense.id) }}" class="has-text-grey is-size-7">&larr; {{ expense.name }}</a></p>
+                <h1 class="title">Import Amount History</h1>
+                <div class="box">
+                    <p class="mb-4 has-text-grey">Upload a CSV file with columns: <code>amount, effective_from, note</code>. Date format: <code>YYYY-MM-DD</code>. Note is optional.</p>
+
+                    {% if errors %}
+                    <div class="notification is-warning">
+                        <p class="has-text-weight-semibold mb-2">{{ created }} row(s) imported. The following rows had errors:</p>
+                        <ul>
+                            {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if error %}
+                    <div class="notification is-danger">{{ error }}</div>
+                    {% endif %}
+
+                    <form method="post" enctype="multipart/form-data">
+                        <div class="field">
+                            <label class="label">CSV File</label>
+                            <div class="control">
+                                <input class="input" type="file" name="csv_file" accept=".csv" required>
+                            </div>
+                        </div>
+                        <div class="field is-grouped mt-5">
+                            <div class="control">
+                                <button type="submit" class="button is-link">Import</button>
+                            </div>
+                            <div class="control">
+                                <a href="{{ url('budget:recurring-expense-detail', pk=expense.id) }}" class="button is-light">Cancel</a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

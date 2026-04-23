@@ -3,7 +3,11 @@ from typing import Any
 
 from plain.auth.views import AuthView
 from plain.http import Response
-from plain.passwords.views import PasswordLoginView, PasswordSignupView
+from plain.passwords.views import (
+    PasswordChangeView,
+    PasswordLoginView,
+    PasswordSignupView,
+)
 from plain.views import RedirectView, TemplateView, View
 
 
@@ -51,3 +55,9 @@ class ServiceWorkerView(View):
         response = Response(content, content_type="application/javascript")
         response.headers["Service-Worker-Allowed"] = "/"
         return response
+
+
+class SettingsView(BaseView, PasswordChangeView):
+    template_name = "settings.html"
+    html_title = "Settings"
+    success_url = "/settings/"

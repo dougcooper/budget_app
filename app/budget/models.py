@@ -94,6 +94,23 @@ class RecurringExpense(postgres.Model):
 
 
 @postgres.register_model
+class RecurringExpenseAmountHistory(postgres.Model):
+    expense: RecurringExpense = types.ForeignKeyField(
+        "budget.RecurringExpense", on_delete=postgres.CASCADE
+    )
+    amount: Decimal = types.DecimalField(max_digits=10, decimal_places=2)
+    effective_from: datetime.date = types.DateField()
+    note: str = types.TextField(default="", required=False)
+
+    model_options = postgres.Options(
+        ordering=["-effective_from"],
+    )
+
+    def __str__(self) -> str:
+        return f"{self.expense.name} ${self.amount} from {self.effective_from}"
+
+
+@postgres.register_model
 class Tag(postgres.Model):
     name: str = types.TextField()
     created_at: datetime.datetime = types.DateTimeField(create_now=True)

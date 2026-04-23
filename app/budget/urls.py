@@ -32,6 +32,11 @@ class BudgetRouter(Router):
             name="recurring-expense-create",
         ),
         path(
+            "recurring-expenses/<int:pk>/",
+            views.RecurringExpenseDetailView,
+            name="recurring-expense-detail",
+        ),
+        path(
             "recurring-expenses/<int:pk>/edit/",
             views.RecurringExpenseUpdateView,
             name="recurring-expense-edit",
@@ -40,6 +45,26 @@ class BudgetRouter(Router):
             "recurring-expenses/<int:pk>/delete/",
             views.RecurringExpenseDeleteView,
             name="recurring-expense-delete",
+        ),
+        path(
+            "recurring-expenses/<int:pk>/history/new/",
+            views.RecurringExpenseHistoryCreateView,
+            name="recurring-expense-history-create",
+        ),
+        path(
+            "recurring-expenses/<int:pk>/history/import/",
+            views.RecurringExpenseHistoryImportView,
+            name="recurring-expense-history-import",
+        ),
+        path(
+            "recurring-expenses/<int:pk>/history/<int:history_pk>/edit/",
+            views.RecurringExpenseHistoryUpdateView,
+            name="recurring-expense-history-edit",
+        ),
+        path(
+            "recurring-expenses/<int:pk>/history/<int:history_pk>/delete/",
+            views.RecurringExpenseHistoryDeleteView,
+            name="recurring-expense-history-delete",
         ),
         # Recurring Income
         path(

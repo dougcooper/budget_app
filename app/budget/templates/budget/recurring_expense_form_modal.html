@@ -55,6 +55,33 @@
             {% include "budget/_tag_combobox.html" %}
             {% for error in form.tags.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
         </div>
+
+        {# Hidden fields for optional amount history logging #}
+        <input type="hidden" name="log_amount_history" id="log_amount_history" value="0">
+        <input type="hidden" name="history_effective_from" id="history_effective_from" value="">
+        <input type="hidden" name="history_note" id="history_note" value="">
+
+        {# Shown only when amount changes #}
+        <div id="amount-history-prompt" class="notification is-info is-light mt-4" style="display:none;">
+            <p class="mb-2"><strong>Amount changed.</strong> Log this to amount history?</p>
+            <label class="checkbox mb-2">
+                <input type="checkbox" id="do_log_history"> Yes, add a history entry
+            </label>
+            <div id="history-fields" style="display:none;">
+                <div class="field mt-2">
+                    <label class="label is-small">Effective From</label>
+                    <div class="control">
+                        <input class="input is-small" type="date" id="history_effective_from_input" value="">
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="label is-small">Note <span class="has-text-grey">(optional)</span></label>
+                    <div class="control">
+                        <input class="input is-small" type="text" id="history_note_input" placeholder="e.g. Price increase">
+                    </div>
+                </div>
+            </div>
+        </div>
     </form>
 </section>
 <footer class="modal-card-foot">
@@ -80,5 +107,53 @@
 
     freqEl.addEventListener('change', update);
     update();
+
+    // Amount change detection
+    const amountEl = document.getElementById('{{ form.amount.html_id }}');
+    const originalAmount = amountEl ? amountEl.value : '';
+    const prompt = document.getElementById('amount-history-prompt');
+    const doLogCheckbox = document.getElementById('do_log_history');
+    const historyFields = document.getElementById('history-fields');
+    const logInput = document.getElementById('log_amount_history');
+    const effFromInput = document.getElementById('history_effective_from');
+    const noteInput = document.getElementById('history_note');
+    const effFromField = document.getElementById('history_effective_from_input');
+    const noteField = document.getElementById('history_note_input');
+
+    // Set default date to today
+    if (effFromField) {
+        const today = new Date().toISOString().split('T')[0];
+        effFromField.value = today;
+    }
+
+    if (amountEl) {
+        amountEl.addEventListener('input', function() {
+            const changed = amountEl.value !== originalAmount;
+            prompt.style.display = changed ? '' : 'none';
+            if (!changed) {
+                doLogCheckbox.checked = false;
+                historyFields.style.display = 'none';
+                logInput.value = '0';
+            }
+        });
+    }
+
+    if (doLogCheckbox) {
+        doLogCheckbox.addEventListener('change', function() {
+            historyFields.style.display = doLogCheckbox.checked ? '' : 'none';
+            logInput.value = doLogCheckbox.checked ? '1' : '0';
+        });
+    }
+
+    // Sync hidden inputs before submit
+    const form = document.getElementById('modal-form');
+    if (form) {
+        form.addEventListener('submit', function() {
+            if (doLogCheckbox && doLogCheckbox.checked) {
+                effFromInput.value = effFromField ? effFromField.value : '';
+                noteInput.value = noteField ? noteField.value : '';
+            }
+        });
+    }
 })();
 </script>

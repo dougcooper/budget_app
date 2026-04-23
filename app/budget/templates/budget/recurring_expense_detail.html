@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+
+        {# Header #}
+        <div class="is-flex is-justify-content-space-between is-align-items-center mb-5">
+            <div>
+                <p class="mb-1"><a href="{{ url('budget:recurring-expenses') }}" class="has-text-grey is-size-7">&larr; Recurring Expenses</a></p>
+                <h1 class="title mb-0">{{ expense.name }}</h1>
+            </div>
+            <div class="buttons">
+                <button class="button is-light"
+                    hx-get="{{ url('budget:recurring-expense-edit', pk=expense.id) }}"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">Edit</button>
+                <button class="button is-danger is-light"
+                    hx-get="{{ url('budget:recurring-expense-delete', pk=expense.id) }}"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">Delete</button>
+            </div>
+        </div>
+
+        {# Current info #}
+        <div class="box mb-5">
+            <div class="columns is-mobile is-multiline">
+                <div class="column is-half-mobile is-one-quarter-tablet">
+                    <p class="heading">Amount</p>
+                    <p class="title is-5">${{ "%.2f"|format(expense.amount) }}</p>
+                </div>
+                <div class="column is-half-mobile is-one-quarter-tablet">
+                    <p class="heading">Monthly</p>
+                    <p class="title is-5">${{ "%.2f"|format(expense.monthly_amount) }}</p>
+                </div>
+                <div class="column is-half-mobile is-one-quarter-tablet">
+                    <p class="heading">Frequency</p>
+                    <p class="title is-5 is-capitalized">{{ expense.frequency }}</p>
+                </div>
+                <div class="column is-half-mobile is-one-quarter-tablet">
+                    <p class="heading">Due</p>
+                    <p class="title is-5">
+                        {% if expense.due_day and expense.due_month %}
+                            {{ expense.due_month }}/{{ expense.due_day }}
+                        {% elif expense.due_day %}
+                            Day {{ expense.due_day }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </p>
+                </div>
+                {% if expense.category %}
+                <div class="column is-half-mobile is-one-quarter-tablet">
+                    <p class="heading">Category</p>
+                    <p class="title is-5">{{ expense.category.name }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {# Amount history #}
+        <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+            <h2 class="subtitle mb-0">Amount History</h2>
+            <div class="buttons">
+                <a href="{{ url('budget:recurring-expense-history-import', pk=expense.id) }}" class="button is-light is-small">Import CSV</a>
+                <button class="button is-link is-small"
+                    hx-get="{{ url('budget:recurring-expense-history-create', pk=expense.id) }}"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">Log Amount Change</button>
+            </div>
+        </div>
+
+        {% if history %}
+        <div class="box p-0 mb-5">
+            <table class="table is-fullwidth is-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Effective From</th>
+                        <th class="has-text-right">Amount</th>
+                        <th>Note</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in history %}
+                    <tr>
+                        <td>{{ entry.effective_from }}</td>
+                        <td class="has-text-right">${{ "%.2f"|format(entry.amount) }}</td>
+                        <td class="has-text-grey">{{ entry.note or '—' }}</td>
+                        <td class="has-text-right">
+                            <a href="{{ url('budget:recurring-expense-history-edit', pk=expense.id, history_pk=entry.id) }}" class="button is-small is-light mr-1">Edit</a>
+                            <a href="{{ url('budget:recurring-expense-history-delete', pk=expense.id, history_pk=entry.id) }}" class="button is-small is-danger is-light">Delete</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {# Chart.js — only when >= 2 entries #}
+        {% if chart_data != '[]' %}
+        <div class="box">
+            <h3 class="subtitle is-6 mb-3">Amount Over Time</h3>
+            <canvas id="amountChart" style="max-height:260px;"></canvas>
+        </div>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+        <script>
+        (function() {
+            const data = {{ chart_data|safe }};
+            new Chart(document.getElementById('amountChart'), {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.x),
+                    datasets: [{
+                        label: 'Amount ($)',
+                        data: data.map(d => d.y),
+                        borderColor: '#485fc7',
+                        backgroundColor: 'rgba(72,95,199,0.1)',
+                        pointRadius: 4,
+                        tension: 0.2,
+                        fill: true,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: false, ticks: { callback: v => '$' + v.toFixed(2) } }
+                    }
+                }
+            });
+        })();
+        </script>
+        {% endif %}
+
+        {% else %}
+        <div class="box has-text-centered py-5 mb-5">
+            <p class="has-text-grey mb-3">No amount history recorded yet.</p>
+            <button class="button is-link is-small"
+                hx-get="{{ url('budget:recurring-expense-history-create', pk=expense.id) }}"
+                hx-target="#modal-content"
+                hx-swap="innerHTML">Log first amount change</button>
+        </div>
+        {% endif %}
+
+    </div>
+</section>
+{% endblock %}
