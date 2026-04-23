@@ -61,6 +61,8 @@
                             <a href="{{ url('admin:index') }}" class="navbar-item">Admin</a>
                             <hr class="navbar-divider">
                             {% endif %}
+                            <a href="{{ url('settings') }}" class="navbar-item">Settings</a>
+                            <hr class="navbar-divider">
                             <div class="navbar-item">
                                 <form action="{{ url('logout') }}" method="post">
                                     <button type="submit" class="button is-ghost">Log out</button>
@@ -102,10 +104,13 @@
     function closeModal() {
         const modal = document.getElementById('htmx-modal');
         modal.classList.remove('is-active');
-        modal.addEventListener('transitionend', function clear() {
+        function clear(e) {
+            if (e.target !== modal) return;
+            if (modal.classList.contains('is-active')) return;
             document.getElementById('modal-content').innerHTML = '';
             modal.removeEventListener('transitionend', clear);
-        });
+        }
+        modal.addEventListener('transitionend', clear);
     }
 
     // Close on background click
@@ -127,7 +132,7 @@
 
     // Register service worker
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
     }
     </script>
 </body>

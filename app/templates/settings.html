@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <div class="columns is-centered">
+            <div class="column is-5">
+                <h1 class="title">Settings</h1>
+
+                <div class="box">
+                    <h2 class="subtitle mb-4">Change Password</h2>
+
+                    {% if form.non_field_errors %}
+                    <div class="notification is-danger is-light">
+                        {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <form method="post" action=".">
+                        <div class="field">
+                            <label class="label" for="{{ form.current_password.html_id }}">Current Password</label>
+                            <div class="control">
+                                <input class="input{% if form.current_password.errors %} is-danger{% endif %}"
+                                    type="password"
+                                    name="{{ form.current_password.html_name }}"
+                                    id="{{ form.current_password.html_id }}"
+                                    autocomplete="current-password"
+                                    required>
+                            </div>
+                            {% for error in form.current_password.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="{{ form.new_password1.html_id }}">New Password</label>
+                            <div class="control">
+                                <input class="input{% if form.new_password1.errors %} is-danger{% endif %}"
+                                    type="password"
+                                    name="{{ form.new_password1.html_name }}"
+                                    id="{{ form.new_password1.html_id }}"
+                                    autocomplete="new-password"
+                                    required>
+                            </div>
+                            {% for error in form.new_password1.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="{{ form.new_password2.html_id }}">Confirm New Password</label>
+                            <div class="control">
+                                <input class="input{% if form.new_password2.errors %} is-danger{% endif %}"
+                                    type="password"
+                                    name="{{ form.new_password2.html_name }}"
+                                    id="{{ form.new_password2.html_id }}"
+                                    autocomplete="new-password"
+                                    required>
+                            </div>
+                            {% for error in form.new_password2.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+
+                        <div class="field mt-5">
+                            <button class="button is-dark" type="submit">Update Password</button>
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

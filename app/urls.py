@@ -15,8 +15,8 @@ class AppRouter(Router):
         include("budget/", BudgetRouter),
         path("logout/", LogoutView, name="logout"),
         path("login/", views.LoginView, name="login"),
-        path("private/", views.ExamplePrivateView),
         path("signup/", views.SignupView, name="signup"),
+        path("settings/", views.SettingsView, name="settings"),
         path("sw.js", views.ServiceWorkerView),
         path("", views.IndexView, name="index"),
     ]
