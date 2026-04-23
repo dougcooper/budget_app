@@ -388,6 +388,11 @@ class RecurringExpenseListView(BudgetBaseView, ListView):
     def get_objects(self) -> Any:
         return RecurringExpense.query.all()
 
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context["monthly_total"] = sum(e.monthly_amount for e in context["objects"])
+        return context
+
 
 class RecurringExpenseCreateView(
     TagContextMixin, CategoryContextMixin, BudgetBaseView, CreateView
@@ -737,6 +742,11 @@ class RecurringIncomeListView(BudgetBaseView, ListView):
 
     def get_objects(self) -> Any:
         return RecurringIncome.query.all()
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context["monthly_total"] = sum(i.monthly_amount for i in context["objects"])
+        return context
 
 
 class RecurringIncomeCreateView(BudgetBaseView, CreateView):

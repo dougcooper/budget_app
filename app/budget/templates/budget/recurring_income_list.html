@@ -52,6 +52,13 @@
                     </tr>
                     {% endfor %}
                 </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3" class="has-text-right has-text-weight-semibold">Total monthly</td>
+                        <td class="has-text-right has-text-weight-semibold">${{ "%.2f"|format(monthly_total) }}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
 
@@ -81,6 +88,10 @@
                 </div>
             </div>
             {% endfor %}
+            <div class="box has-text-right">
+                <span class="has-text-grey is-size-7">Total monthly </span>
+                <span class="has-text-weight-semibold">${{ "%.2f"|format(monthly_total) }}</span>
+            </div>
         </div>
 
         {% else %}
