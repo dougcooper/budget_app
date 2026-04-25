@@ -121,26 +121,6 @@ class DashboardView(BudgetBaseView):
             max(Decimal("0"), monthly_budget - monthly_spending[i]) for i in range(12)
         ]
 
-        # Per-category totals: purchase spending (current year) + recurring expense monthly amounts
-        categories = Category.query.all()
-        category_map = {c.id: c.name for c in categories}  # type: ignore[unresolved-attribute]
-        category_totals: dict[str, Decimal] = {c.name: Decimal("0") for c in categories}  # type: ignore[unresolved-attribute]
-
-        for p in purchases:
-            cat_name = category_map.get(p.category_id, "Unknown")  # type: ignore[unresolved-attribute]
-            if cat_name not in category_totals:
-                category_totals[cat_name] = Decimal("0")
-            category_totals[cat_name] += p.amount  # type: ignore[unresolved-attribute]
-
-        for e in RecurringExpense.query.all():
-            cat_name = category_map.get(e.category_id, "Unknown")  # type: ignore[unresolved-attribute]
-            if cat_name not in category_totals:
-                category_totals[cat_name] = Decimal("0")
-            category_totals[cat_name] += e.monthly_amount  # type: ignore[unresolved-attribute]
-
-        # Remove zero-value categories for cleaner chart
-        category_totals = {k: v for k, v in category_totals.items() if v > 0}
-
         context.update(
             {
                 "months_json": json.dumps(months),
@@ -158,10 +138,6 @@ class DashboardView(BudgetBaseView):
                 ],
                 "recurring_expenses": RecurringExpense.query.all(),
                 "recurring_income": RecurringIncome.query.all(),
-                "category_labels_json": json.dumps(list(category_totals.keys())),
-                "category_amounts_json": json.dumps(
-                    [float(v) for v in category_totals.values()]
-                ),
             }
         )
         return context
@@ -839,6 +815,30 @@ class CategoryListView(BudgetBaseView, ListView):
     def get_objects(self) -> Any:
         return Category.query.all()
 
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        categories = context["objects"]
+        category_map = {c.id: c.name for c in categories}  # type: ignore[unresolved-attribute]
+        category_totals: dict[str, Decimal] = {c.name: Decimal("0") for c in categories}  # type: ignore[unresolved-attribute]
+        current_year = datetime.date.today().year
+        for p in Purchase.query.filter(date__year=current_year):
+            cat_name = category_map.get(p.category_id, "Unknown")  # type: ignore[unresolved-attribute]
+            if cat_name not in category_totals:
+                category_totals[cat_name] = Decimal("0")
+            category_totals[cat_name] += p.amount  # type: ignore[unresolved-attribute]
+        for e in RecurringExpense.query.all():
+            cat_name = category_map.get(e.category_id, "Unknown")  # type: ignore[unresolved-attribute]
+            if cat_name not in category_totals:
+                category_totals[cat_name] = Decimal("0")
+            category_totals[cat_name] += e.monthly_amount  # type: ignore[unresolved-attribute]
+        category_totals = {k: v for k, v in category_totals.items() if v > 0}
+        context["category_labels_json"] = json.dumps(list(category_totals.keys()))
+        context["category_amounts_json"] = json.dumps(
+            [float(v) for v in category_totals.values()]
+        )
+        context["current_year"] = current_year
+        return context
+
 
 class CategoryDetailView(BudgetBaseView):
     template_name = "budget/category_detail.html"
@@ -977,6 +977,26 @@ class TagListView(BudgetBaseView, ListView):
 
     def get_objects(self) -> Any:
         return Tag.query.all()
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        tags = context["objects"]
+        tag_totals: dict[str, Decimal] = {t.name: Decimal("0") for t in tags}  # type: ignore[unresolved-attribute]
+        current_year = datetime.date.today().year
+        for t in tags:
+            total = Decimal("0")
+            for p in Purchase.query.filter(purchasetag__tag=t, date__year=current_year):  # type: ignore[unresolved-attribute]
+                total += p.amount  # type: ignore[unresolved-attribute]
+            for e in RecurringExpense.query.filter(recurringexpensetag__tag=t):  # type: ignore[unresolved-attribute]
+                total += e.monthly_amount  # type: ignore[unresolved-attribute]
+            tag_totals[t.name] = total  # type: ignore[unresolved-attribute]
+        tag_totals = {k: v for k, v in tag_totals.items() if v > 0}
+        context["tag_labels_json"] = json.dumps(list(tag_totals.keys()))
+        context["tag_amounts_json"] = json.dumps(
+            [float(v) for v in tag_totals.values()]
+        )
+        context["current_year"] = current_year
+        return context
 
 
 class TagDetailView(BudgetBaseView):

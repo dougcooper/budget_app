@@ -3,7 +3,20 @@
 {% block content %}
 <section class="section">
     <div class="container">
-        <h1 class="title mb-5">Tags</h1>
+        <div class="is-flex is-justify-content-space-between is-align-items-center mb-5">
+            <h1 class="title mb-0">Tags</h1>
+            <button class="button is-link is-hidden-mobile"
+                    hx-get="{{ url('budget:tag-create') }}"
+                    hx-target="#modal-content"
+                    hx-swap="innerHTML">+ Add Tag</button>
+        </div>
+
+        <div class="box mb-5">
+            <h2 class="subtitle">Spending by Tag ({{ current_year }})</h2>
+            <div style="max-width: 400px; margin: 0 auto;">
+                <canvas id="tagChart"></canvas>
+            </div>
+        </div>
 
         {% if objects %}
         <div class="box p-0">
@@ -35,15 +48,50 @@
     </div>
 </section>
 
-{# FAB #}
+{# Mobile FAB #}
 <button class="is-hidden-tablet"
         hx-get="{{ url('budget:tag-create') }}"
         hx-target="#modal-content"
         hx-swap="innerHTML"
         style="position:fixed;bottom:4rem;right:1.5rem;z-index:100;width:3.5rem;height:3.5rem;border-radius:50%;background:#485fc7;color:#fff;border:none;font-size:1.75rem;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,0.25);cursor:pointer;">+</button>
-<button class="is-hidden-mobile"
-        hx-get="{{ url('budget:tag-create') }}"
-        hx-target="#modal-content"
-        hx-swap="innerHTML"
-        style="position:fixed;bottom:2rem;right:2rem;z-index:100;width:3.5rem;height:3.5rem;border-radius:50%;background:#485fc7;color:#fff;border:none;font-size:1.75rem;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,0.25);cursor:pointer;">+</button>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+const tagCtx = document.getElementById('tagChart');
+const tagLabels = {{ tag_labels_json | safe }};
+const tagAmounts = {{ tag_amounts_json | safe }};
+const tagUrls = {
+    {% for tag in objects %}
+    {{ tag.name | tojson }}: "{{ url('budget:tag-detail', pk=tag.id) }}",
+    {% endfor %}
+};
+if (tagLabels.length > 0) {
+    const chart = new Chart(tagCtx, {
+        type: 'doughnut',
+        data: {
+            labels: tagLabels,
+            datasets: [{ data: tagAmounts, borderWidth: 1 }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'right' },
+                tooltip: { callbacks: { label: ctx => ctx.label + ': $' + ctx.parsed.toFixed(2) } }
+            },
+            onClick: (event, elements) => {
+                if (elements.length > 0) {
+                    const label = chart.data.labels[elements[0].index];
+                    const url = tagUrls[label];
+                    if (url) window.location.href = url;
+                }
+            },
+            onHover: (event, elements) => {
+                event.native.target.style.cursor = elements.length > 0 ? 'pointer' : 'default';
+            }
+        }
+    });
+} else {
+    tagCtx.parentElement.innerHTML = '<p class="has-text-grey has-text-centered">No spending data yet.</p>';
+}
+</script>
 {% endblock %}

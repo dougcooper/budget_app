@@ -30,14 +30,6 @@
             <canvas id="spendingChart" height="100"></canvas>
         </div>
 
-        <!-- Pie Chart -->
-        <div class="box mb-5">
-            <h2 class="subtitle">Spending by Category</h2>
-            <div style="max-width: 400px; margin: 0 auto;">
-                <canvas id="categoryChart"></canvas>
-            </div>
-        </div>
-
         <!-- Recent Purchases -->
         <div class="box">
             <div class="is-flex is-justify-content-space-between is-align-items-center mb-4">
@@ -141,35 +133,5 @@ new Chart(ctx, {
         }
     }
 });
-</script>
-<script>
-const categoryCtx = document.getElementById('categoryChart');
-const categoryLabels = {{ category_labels_json | safe }};
-const categoryAmounts = {{ category_amounts_json | safe }};
-if (categoryLabels.length > 0) {
-    new Chart(categoryCtx, {
-        type: 'doughnut',
-        data: {
-            labels: categoryLabels,
-            datasets: [{
-                data: categoryAmounts,
-                borderWidth: 1,
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: { position: 'right' },
-                tooltip: {
-                    callbacks: {
-                        label: ctx => ctx.label + ': $' + ctx.parsed.toFixed(2)
-                    }
-                }
-            }
-        }
-    });
-} else {
-    categoryCtx.parentElement.innerHTML = '<p class="has-text-grey has-text-centered">No category data yet.</p>';
-}
 </script>
 {% endblock %}
