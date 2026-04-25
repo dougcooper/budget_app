@@ -34,7 +34,7 @@
                         <td>{{ p.date }}</td>
                         <td>{{ p.description }}</td>
                         <td>{{ p.category.name }}</td>
-                        <td>{{ p.store or "—" }}</td>
+                        <td>{{ p.store.name or "—" }}</td>
                         <td class="has-text-right">${{ "%.2f"|format(p.amount) }}</td>
                     </tr>
                     {% endfor %}
@@ -58,7 +58,7 @@
                 </div>
                 <div class="is-flex is-justify-content-space-between mt-1">
                     <span class="has-text-grey is-size-7">{{ p.date }}</span>
-                    <span class="has-text-grey is-size-7">{{ p.category.name }}{% if p.store %} · {{ p.store }}{% endif %}</span>
+                    <span class="has-text-grey is-size-7">{{ p.category.name }}{% if p.store %} · {{ p.store.name }}{% endif %}</span>
                 </div>
             </div>
             {% endfor %}

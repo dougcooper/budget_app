@@ -9,7 +9,7 @@ from plain.admin.views import (
 )
 from plain.postgres.forms import ModelForm
 
-from .models import Category, Purchase, RecurringExpense, RecurringIncome
+from .models import Category, Purchase, RecurringExpense, RecurringIncome, Store
 
 
 class PurchaseForm(ModelForm):
@@ -123,3 +123,31 @@ class CategoryAdmin(AdminViewset):
 
     class DeleteView(AdminModelDeleteView):
         model = Category
+
+
+class StoreForm(ModelForm):
+    class Meta:
+        model = Store
+        fields = ["name"]
+
+
+@register_viewset
+class StoreAdmin(AdminViewset):
+    class ListView(AdminModelListView):
+        model = Store
+        fields = ["id", "name"]
+        nav_icon = "shop"
+
+    class DetailView(AdminModelDetailView):
+        model = Store
+
+    class CreateView(AdminModelCreateView):
+        model = Store
+        form_class = StoreForm
+
+    class UpdateView(AdminModelUpdateView):
+        model = Store
+        form_class = StoreForm
+
+    class DeleteView(AdminModelDeleteView):
+        model = Store

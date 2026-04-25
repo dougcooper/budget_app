@@ -52,7 +52,7 @@
                     {% for purchase in objects %}
                     <tr>
                         <td>{{ purchase.description }}</td>
-                        <td>{{ purchase.store }}</td>
+                        <td>{{ purchase.store.name or "—" }}</td>
                         <td>{{ purchase.category }}</td>
                         <td>{{ purchase.date }}</td>
                         <td class="has-text-right">${{ "%.2f"|format(purchase.amount) }}</td>
@@ -79,7 +79,7 @@
                 <div class="is-flex is-justify-content-space-between is-align-items-start">
                     <div>
                         <p class="has-text-weight-semibold">{{ purchase.description }}</p>
-                        <p class="is-size-7 has-text-grey">{% if purchase.store %}{{ purchase.store }} · {% endif %}{{ purchase.category }} · {{ purchase.date }}</p>
+                        <p class="is-size-7 has-text-grey">{% if purchase.store %}{{ purchase.store.name }} · {% endif %}{{ purchase.category }} · {{ purchase.date }}</p>
                     </div>
                     <p class="has-text-weight-bold ml-4">${{ "%.2f"|format(purchase.amount) }}</p>
                 </div>

@@ -19,6 +19,7 @@ from .models import (
     RecurringExpense,
     RecurringExpenseAmountHistory,
     RecurringIncome,
+    Store,
     Tag,
 )
 
@@ -27,6 +28,7 @@ RECURRING_EXPENSES_URL = "/budget/recurring-expenses/"
 RECURRING_INCOME_URL = "/budget/recurring-income/"
 CATEGORIES_URL = "/budget/categories/"
 TAGS_URL = "/budget/tags/"
+STORES_URL = "/budget/stores/"
 
 
 def _is_htmx(request: Request) -> bool:
@@ -63,6 +65,15 @@ class TagContextMixin:
     def get_template_context(self) -> dict[str, Any]:
         context = super().get_template_context()  # type: ignore[misc]
         context["tags"] = Tag.query.all()
+        return context
+
+
+class StoreContextMixin:
+    """Add all stores to template context for FK select fields."""
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()  # type: ignore[misc]
+        context["stores"] = Store.query.all()
         return context
 
 
@@ -163,7 +174,7 @@ class PurchaseListView(BudgetBaseView, ListView):
 
 
 class PurchaseCreateView(
-    TagContextMixin, CategoryContextMixin, BudgetBaseView, CreateView
+    TagContextMixin, CategoryContextMixin, StoreContextMixin, BudgetBaseView, CreateView
 ):
     template_name = "budget/purchase_form.html"
     modal_template_name = "budget/purchase_form_modal.html"
@@ -192,7 +203,7 @@ class PurchaseCreateView(
 
 
 class PurchaseUpdateView(
-    TagContextMixin, CategoryContextMixin, BudgetBaseView, UpdateView
+    TagContextMixin, CategoryContextMixin, StoreContextMixin, BudgetBaseView, UpdateView
 ):
     template_name = "budget/purchase_form.html"
     modal_template_name = "budget/purchase_form_modal.html"
@@ -269,7 +280,7 @@ class PurchaseExportView(BudgetBaseView):
                     p.amount,  # type: ignore[unresolved-attribute]
                     p.date,  # type: ignore[unresolved-attribute]
                     cat_map.get(p.category_id, ""),  # type: ignore[unresolved-attribute]
-                    p.store,  # type: ignore[unresolved-attribute]
+                    p.store.name if p.store else "",  # type: ignore[unresolved-attribute]
                 ]
             )
         response = Response(
@@ -304,8 +315,9 @@ class PurchaseImportView(BudgetBaseView):
         text = file.read().decode("utf-8-sig")
         reader = csv.DictReader(io.StringIO(text))
 
-        # Build name→id map for categories
+        # Build name→id map for categories and stores
         cat_name_map = {c.name.lower(): c.id for c in Category.query.all()}  # type: ignore[unresolved-attribute]
+        store_name_map = {s.name.lower(): s.id for s in Store.query.all()}  # type: ignore[unresolved-attribute]
 
         for i, row in enumerate(reader, start=2):
             try:
@@ -313,18 +325,21 @@ class PurchaseImportView(BudgetBaseView):
                 amount = Decimal(row.get("amount", "").strip())
                 date = datetime.date.fromisoformat(row.get("date", "").strip())
                 category_name = row.get("category", "").strip()
-                store = row.get("store", "").strip()
+                store_name = row.get("store", "").strip()
                 if not description:
                     raise ValueError("description required")
                 category_id = cat_name_map.get(category_name.lower())
                 if category_id is None:
                     raise ValueError(f"unknown category '{category_name}'")
+                store_id = (
+                    store_name_map.get(store_name.lower()) if store_name else None
+                )
                 Purchase.query.create(
                     description=description,
                     amount=amount,
                     date=date,
                     category_id=category_id,
-                    store=store,
+                    store_id=store_id,
                 )
                 created += 1
             except (InvalidOperation, ValueError, KeyError) as e:
@@ -1120,6 +1135,159 @@ class TagQuickCreateView(BudgetBaseView):
             )
             oob = f'<span hx-swap-oob="beforeend:#tag-checkboxes">{new_pill}</span>'
             return Response(oob)
+        context = self.get_template_context()
+        context["form"] = form
+        return Response(self.render_template())
+
+
+# --- Stores ---
+
+
+class StoreForm(ModelForm):
+    class Meta:
+        model = Store
+        fields = ["name"]
+
+
+class StoreListView(BudgetBaseView, ListView):
+    template_name = "budget/store_list.html"
+    html_title = "Stores"
+
+    def get_objects(self) -> Any:
+        return Store.query.all()
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        stores = context["objects"]
+        store_totals: dict[str, Decimal] = {s.name: Decimal("0") for s in stores}
+        current_year = datetime.date.today().year
+        for s in stores:
+            total = Decimal("0")
+            for p in Purchase.query.filter(store=s, date__year=current_year):
+                total += p.amount  # type: ignore[unresolved-attribute]
+            store_totals[s.name] = total
+        store_totals = {k: v for k, v in store_totals.items() if v > 0}
+        context["store_labels_json"] = json.dumps(list(store_totals.keys()))
+        context["store_amounts_json"] = json.dumps(
+            [float(v) for v in store_totals.values()]
+        )
+        context["current_year"] = current_year
+        return context
+
+
+class StoreDetailView(BudgetBaseView):
+    template_name = "budget/store_detail.html"
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        store = cast(Store, Store.query.get(id=self.url_kwargs["pk"]))
+        purchases = Purchase.query.filter(store=store).order_by("-date", "-created_at")
+        purchase_total = sum(p.amount for p in purchases)  # type: ignore[unresolved-attribute]
+        context["store"] = store
+        context["purchases"] = purchases
+        context["purchase_total"] = purchase_total
+        context["html_title"] = f"Store: {store.name}"
+        return context
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        return Response(self.render_template())
+
+
+class StoreCreateView(BudgetBaseView, CreateView):
+    template_name = "budget/store_form.html"
+    modal_template_name = "budget/store_form_modal.html"
+    html_title = "Add Store"
+    form_class = StoreForm
+    success_url = STORES_URL
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(STORES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class StoreUpdateView(BudgetBaseView, UpdateView):
+    template_name = "budget/store_form.html"
+    modal_template_name = "budget/store_form_modal.html"
+    html_title = "Edit Store"
+    form_class = StoreForm
+    success_url = STORES_URL
+
+    def get_object(self) -> Store:
+        return cast(Store, Store.query.get(id=self.url_kwargs["pk"]))
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(STORES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class StoreDeleteView(BudgetBaseView, DeleteView):
+    template_name = "budget/store_confirm_delete.html"
+    modal_template_name = "budget/store_confirm_delete_modal.html"
+    html_title = "Delete Store"
+    success_url = STORES_URL
+
+    def get_object(self) -> Store:
+        return cast(Store, Store.query.get(id=self.url_kwargs["pk"]))
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            self.template_name = self.modal_template_name
+        return super().get(*args, **kwargs)
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        if _is_htmx(self.request):
+            response = super().post(*args, **kwargs)
+            if isinstance(response, RedirectResponse):
+                return _htmx_redirect(STORES_URL)
+            return response
+        return super().post(*args, **kwargs)
+
+
+class StoreQuickCreateView(BudgetBaseView):
+    """Inline store creation for use inside purchase modals."""
+
+    template_name = "budget/store_quick_create.html"
+    html_title = "Add Store"
+    login_required = True
+
+    def get_template_context(self) -> dict[str, Any]:
+        context = super().get_template_context()
+        context["form"] = StoreForm(request=self.request)
+        return context
+
+    def get(self, *args: Any, **kwargs: Any) -> Response:
+        return Response(self.render_template())
+
+    def post(self, *args: Any, **kwargs: Any) -> Response:
+        form = StoreForm(request=self.request)
+        if form.is_valid():
+            store = form.save()
+            import json as _json
+
+            return Response(
+                _json.dumps({"id": store.id, "name": store.name}),
+                content_type="application/json",
+            )
         context = self.get_template_context()
         context["form"] = form
         return Response(self.render_template())

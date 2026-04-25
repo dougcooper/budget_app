@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <div class="columns is-centered">
+            <div class="column is-6">
+                <h1 class="title">{{ html_title }}</h1>
+                <div class="box">
+                    <form method="post">
+                        <div class="field">
+                            <label class="label" for="{{ form.name.html_id }}">Name</label>
+                            <div class="control">
+                                <input class="input" type="text" name="{{ form.name.html_name }}" id="{{ form.name.html_id }}" value="{{ form.name.value() or '' }}" required>
+                            </div>
+                            {% for error in form.name.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div class="field is-grouped mt-5">
+                            <div class="control">
+                                <button type="submit" class="button is-link">Save</button>
+                            </div>
+                            <div class="control">
+                                <a href="{{ url('budget:stores') }}" class="button is-light">Cancel</a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

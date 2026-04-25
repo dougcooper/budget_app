@@ -1,0 +1,18 @@
+{# Inline store creation form — renders inside #inline-store-form #}
+<form hx-post="{{ url('budget:store-quick-create') }}"
+      hx-target="#inline-store-form"
+      hx-swap="innerHTML">
+    <div class="field has-addons mt-1">
+        <div class="control is-expanded">
+            <input class="input is-small" type="text" name="name" placeholder="Store name" required autofocus>
+        </div>
+        <div class="control">
+            <button type="submit" class="button is-link is-small">Add</button>
+        </div>
+        <div class="control">
+            <button type="button" class="button is-small"
+                    onclick="document.getElementById('inline-store-form').innerHTML=''">Cancel</button>
+        </div>
+    </div>
+    {% for error in form.name.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+</form>

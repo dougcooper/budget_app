@@ -34,6 +34,22 @@ class Category(postgres.Model):
 
 
 @postgres.register_model
+class Store(postgres.Model):
+    name: str = types.TextField()
+    created_at: datetime.datetime = types.DateTimeField(create_now=True)
+
+    model_options = postgres.Options(
+        ordering=["name"],
+        constraints=[
+            postgres.UniqueConstraint(fields=["name"], name="budget_store_name_unique")
+        ],
+    )
+
+    def __str__(self) -> str:
+        return self.name
+
+
+@postgres.register_model
 class Purchase(postgres.Model):
     description: str = types.TextField()
     amount: Decimal = types.DecimalField(max_digits=10, decimal_places=2)
@@ -41,7 +57,9 @@ class Purchase(postgres.Model):
     category: Category = types.ForeignKeyField(
         "budget.Category", on_delete=postgres.CASCADE
     )
-    store: str = types.TextField(default="", required=False)
+    store: Store | None = types.ForeignKeyField(
+        "budget.Store", on_delete=postgres.SET_NULL, allow_null=True, required=False
+    )
     created_at: datetime.datetime = types.DateTimeField(create_now=True)
     tags: types.ManyToManyManager = types.ManyToManyField(
         "budget.Tag", through="budget.PurchaseTag"

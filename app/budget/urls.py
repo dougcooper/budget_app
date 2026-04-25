@@ -117,4 +117,19 @@ class BudgetRouter(Router):
             views.TagDeleteView,
             name="tag-delete",
         ),
+        # Stores
+        path("stores/", views.StoreListView, name="stores"),
+        path("stores/new/", views.StoreCreateView, name="store-create"),
+        path(
+            "stores/quick-create/",
+            views.StoreQuickCreateView,
+            name="store-quick-create",
+        ),
+        path("stores/<int:pk>/", views.StoreDetailView, name="store-detail"),
+        path("stores/<int:pk>/edit/", views.StoreUpdateView, name="store-edit"),
+        path(
+            "stores/<int:pk>/delete/",
+            views.StoreDeleteView,
+            name="store-delete",
+        ),
     ]

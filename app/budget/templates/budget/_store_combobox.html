@@ -1,0 +1,127 @@
+{#
+  Store combobox widget — single select, with inline create.
+  Requires in context:
+    stores  — all Store objects
+    form    — the form (for form.store.value() and form.store.html_name/html_id)
+  Usage: {% include "budget/_store_combobox.html" %}
+#}
+{% set selected_id = form.store.value()|string %}
+{% set selected_name = stores|selectattr("id", "equalto", selected_id|int(default=0))|map(attribute="name")|first|default("") %}
+
+<div class="store-combobox" style="position:relative;">
+    {# Hidden input — submitted with form #}
+    <input type="hidden" name="{{ form.store.html_name }}" id="{{ form.store.html_id }}"
+           value="{{ selected_id if selected_id != 'None' else '' }}">
+
+    {# Selected pill (shown when a store is chosen) #}
+    <div id="store-selected-pill" class="mb-1" style="min-height:1.5rem;">
+        {% if selected_name %}
+        <span class="tag is-link is-medium">
+            {{ selected_name }}
+            <button type="button" class="delete is-small" onclick="storeCombobox.clear()"></button>
+        </span>
+        {% endif %}
+    </div>
+
+    {# Text input #}
+    <input type="text" class="input" id="store-search-input" placeholder="Search or create store…"
+           autocomplete="off"
+           oninput="storeCombobox.filter(this.value)"
+           onfocus="storeCombobox.open()"
+           onkeydown="storeCombobox.keydown(event, this.value)">
+
+    {# Dropdown #}
+    <div id="store-dropdown" style="display:none;position:absolute;z-index:200;left:0;right:0;background:#fff;border:1px solid #dbdbdb;border-radius:4px;max-height:180px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,0.12);">
+        {% for s in stores %}
+        <a class="store-option" data-id="{{ s.id }}" data-name="{{ s.name }}"
+           style="display:block;padding:0.5rem 0.75rem;cursor:pointer;color:#363636;"
+           onmousedown="storeCombobox.select('{{ s.id }}', '{{ s.name }}')">{{ s.name }}</a>
+        {% endfor %}
+        <div id="store-create-hint" style="display:none;padding:0.5rem 0.75rem;color:#888;font-style:italic;font-size:0.875rem;"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+  window.storeCombobox = {
+    open() {
+      document.getElementById('store-dropdown').style.display = 'block';
+      this.filter(document.getElementById('store-search-input').value);
+    },
+    close() {
+      document.getElementById('store-dropdown').style.display = 'none';
+    },
+    filter(q) {
+      q = q.trim().toLowerCase();
+      const options = document.querySelectorAll('.store-option');
+      let anyVisible = false;
+      options.forEach(opt => {
+        const show = opt.dataset.name.toLowerCase().includes(q);
+        opt.style.display = show ? 'block' : 'none';
+        if (show) anyVisible = true;
+      });
+      const hint = document.getElementById('store-create-hint');
+      const exactMatch = Array.from(options).some(o => o.dataset.name.toLowerCase() === q);
+      if (q && !exactMatch) {
+        hint.style.display = 'block';
+        hint.textContent = `Press Enter to create "${q.charAt(0).toUpperCase() + q.slice(1)}"`;
+      } else {
+        hint.style.display = 'none';
+      }
+      document.getElementById('store-dropdown').style.display = (anyVisible || (q && !exactMatch)) ? 'block' : 'none';
+    },
+    select(id, name) {
+      document.getElementById('{{ form.store.html_id }}').value = id;
+      document.getElementById('store-search-input').value = '';
+      document.getElementById('store-selected-pill').innerHTML =
+        `<span class="tag is-link is-medium">${name}<button type="button" class="delete is-small" onmousedown="storeCombobox.clear()"></button></span>`;
+      this.close();
+    },
+    clear() {
+      document.getElementById('{{ form.store.html_id }}').value = '';
+      document.getElementById('store-selected-pill').innerHTML = '';
+      document.getElementById('store-search-input').value = '';
+    },
+    keydown(e, val) {
+      if (e.key === 'Escape') { this.close(); return; }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const q = val.trim();
+        if (!q) return;
+        // Exact existing match
+        const existing = Array.from(document.querySelectorAll('.store-option'))
+          .find(o => o.dataset.name.toLowerCase() === q.toLowerCase());
+        if (existing) { this.select(existing.dataset.id, existing.dataset.name); return; }
+        // First visible match
+        const first = document.querySelector('.store-option[style*="block"]');
+        if (first) { this.select(first.dataset.id, first.dataset.name); return; }
+        // Create new
+        const fd = new FormData();
+        fd.append('name', q);
+        fetch('{{ url("budget:store-quick-create") }}', { method: 'POST', body: fd })
+          .then(r => r.json())
+          .then(data => {
+            const newName = data.name;
+            const newId = String(data.id);
+            // Add to dropdown
+            const dropdown = document.getElementById('store-dropdown');
+            const hint = document.getElementById('store-create-hint');
+            const opt = document.createElement('a');
+            opt.className = 'store-option';
+            opt.dataset.id = newId;
+            opt.dataset.name = newName;
+            opt.style.cssText = 'display:none;padding:0.5rem 0.75rem;cursor:pointer;color:#363636;';
+            opt.setAttribute('onmousedown', `storeCombobox.select('${newId}', '${newName}')`);
+            opt.textContent = newName;
+            dropdown.insertBefore(opt, hint);
+            this.select(newId, newName);
+          });
+      }
+    }
+  };
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.store-combobox')) storeCombobox.close();
+  });
+})();
+</script>
