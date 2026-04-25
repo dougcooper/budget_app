@@ -6,8 +6,7 @@
   Usage: {% include "budget/_category_combobox.html" %}
 #}
 {% set selected_id = form.category.value()|string %}
-{% set selected_name = "" %}
-{% for cat in categories %}{% if cat.id|string == selected_id %}{% set selected_name = cat.name %}{% endif %}{% endfor %}
+{% set selected_name = categories|selectattr("id", "equalto", selected_id|int(default=0))|map(attribute="name")|first|default("") %}
 
 <div class="category-combobox" style="position:relative;">
     {# Hidden input — submitted with form #}
